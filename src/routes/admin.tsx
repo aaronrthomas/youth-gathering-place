@@ -202,14 +202,14 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
         </div>
       </header>
 
-      <div className="mx-auto max-w-6xl px-5 py-10">
+      <div className="mx-auto max-w-6xl px-4 py-6 sm:px-5 sm:py-10">
         {/* Tabs */}
-        <div className="mb-8 flex gap-1 overflow-x-auto rounded-xl bg-secondary/60 p-1">
+        <div className="mb-6 flex gap-1.5 overflow-x-auto rounded-xl bg-secondary/60 p-1.5 scrollbar-none">
           {tabs.map((t) => (
             <button
               key={t.id}
               onClick={() => setTab(t.id)}
-              className={`flex-1 whitespace-nowrap rounded-lg px-4 py-2.5 text-sm font-medium transition ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-3.5 py-2 text-xs sm:text-sm font-medium transition ${
                 tab === t.id
                   ? "bg-card text-foreground shadow-sm"
                   : "text-muted-foreground hover:text-foreground"

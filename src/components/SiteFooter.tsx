@@ -27,6 +27,9 @@ export function SiteFooter() {
         </div>
 
         <div className="flex flex-col gap-2 text-sm">
+          <Link to="/tracker" className="text-muted-foreground hover:text-primary">
+            Live Route Tracker
+          </Link>
           <Link to="/events" className="text-muted-foreground hover:text-primary">
             Events & meetings
           </Link>

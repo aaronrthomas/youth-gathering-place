@@ -1,8 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { ArrowRight, Clock, MapPin } from "lucide-react";
+import { ArrowRight, Clock, MapPin, Route as RouteIcon, CheckCircle2 } from "lucide-react";
+import { useState, useEffect } from "react";
+import { doc, onSnapshot } from "firebase/firestore";
+import { db } from "@/lib/firebase";
 import heroImage from "@/assets/hero-church.jpg";
 import { site, execom, formatEventDate } from "@/data/site";
 import { useAdminData } from "@/hooks/useAdminData";
+import type { RouteDoc } from "@/components/RouteTracker";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -26,7 +30,26 @@ export const Route = createFileRoute("/")({
 
 function Home() {
   const { events, weeklyRhythm: liveRhythm } = useAdminData();
+  const [liveRoute, setLiveRoute] = useState<RouteDoc | null>(null);
   const upcoming = events.slice(0, 3);
+
+  useEffect(() => {
+    const unsub = onSnapshot(doc(db, "siteData", "routeTracker"), (snap) => {
+      if (snap.exists()) {
+        const routes = (snap.data()["routes"] as RouteDoc[]) || [];
+        const active =
+          routes.find((r) => r.stops.length > 0 && r.stops.some((s) => !s.visited)) ||
+          routes[0] ||
+          null;
+        setLiveRoute(active);
+      }
+    });
+    return unsub;
+  }, []);
+
+  const routeDoneCount = liveRoute ? liveRoute.stops.filter((s) => s.visited).length : 0;
+  const routeTotal = liveRoute ? liveRoute.stops.length : 0;
+  const nextStop = liveRoute ? liveRoute.stops.find((s) => !s.visited) : null;
 
   return (
     <div>
@@ -63,9 +86,46 @@ function Home() {
             >
               See what's coming up
             </Link>
+            {liveRoute && (
+              <Link
+                to="/tracker"
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-6 py-3 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
+              >
+                <RouteIcon className="h-4 w-4" /> Live Route Map
+              </Link>
+            )}
           </div>
         </div>
       </section>
+
+      {/* Live Route Tracker Banner if route has stops */}
+      {liveRoute && routeTotal > 0 && (
+        <section className="border-b border-primary/20 bg-primary/5 py-3.5 px-4 sm:px-6">
+          <div className="mx-auto flex max-w-6xl flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="flex items-center gap-3 min-w-0">
+              <span className="relative flex h-3 w-3 shrink-0">
+                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75" />
+                <span className="relative inline-flex rounded-full h-3 w-3 bg-green-500" />
+              </span>
+              <div className="min-w-0">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-primary">
+                  Live Visitation in Progress
+                </p>
+                <p className="text-xs sm:text-sm font-medium text-foreground truncate">
+                  {liveRoute.name} — <strong>{routeDoneCount}</strong> of <strong>{routeTotal}</strong> homes visited
+                  {nextStop ? ` · Next: ${nextStop.name}` : " · Complete! 🎉"}
+                </p>
+              </div>
+            </div>
+            <Link
+              to="/tracker"
+              className="inline-flex items-center gap-1.5 self-start sm:self-auto shrink-0 rounded-full bg-primary px-4 py-1.5 text-xs font-semibold text-primary-foreground hover:bg-primary/90 transition shadow-sm"
+            >
+              Open Live Map <ArrowRight className="h-3 w-3" />
+            </Link>
+          </div>
+        </section>
+      )}
 
       <section className="border-y border-border bg-secondary/50">
         <div className="mx-auto grid max-w-6xl gap-6 px-5 py-12 sm:grid-cols-2 sm:gap-8 sm:py-14 lg:grid-cols-3">

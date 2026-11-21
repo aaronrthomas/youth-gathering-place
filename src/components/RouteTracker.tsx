@@ -467,8 +467,8 @@ function NotifyModal({
     apiResult?.error && apiResult.error.includes("100 INR");
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-6 shadow-xl animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-xl animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2 text-primary font-medium text-sm">
             <CheckCircle2 className="h-5 w-5 text-green-500" />
@@ -592,7 +592,7 @@ function NotifyModal({
           </button>
 
           {/* SECONDARY ROW: Cloud API & Phone / QR SMS */}
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <button
               type="button"
               onClick={handleSendApi}
@@ -690,8 +690,8 @@ function SmsSettingsModal({
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4 backdrop-blur-sm animate-in fade-in">
-      <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-6 shadow-xl animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in">
+      <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-xl animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2 text-primary font-medium">
             <Settings className="h-5 w-5" />
@@ -711,7 +711,7 @@ function SmsSettingsModal({
             <label className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-muted-foreground">
               Select API Gateway
             </label>
-            <div className="grid grid-cols-3 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <label
                 className={`flex cursor-pointer flex-col rounded-xl border p-2.5 text-xs transition ${
                   provider === "fast2sms"
@@ -940,14 +940,14 @@ function RouteList({
   return (
     <div>
       {/* Header */}
-      <div className="mb-6 flex items-center justify-between gap-4">
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <div>
           <h2 className="font-serif text-2xl text-foreground">Route Tracker</h2>
           <p className="text-xs text-muted-foreground">
             Track house-to-house visitation and automatically notify upcoming homes.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
             onClick={onOpenSettings}
@@ -1199,52 +1199,55 @@ function RouteDetail({
   return (
     <div>
       {/* Header */}
-      <div className="mb-6 flex flex-wrap items-start gap-4">
-        <button
-          type="button"
-          onClick={onBack}
-          className="mt-1 rounded-lg border border-border p-1.5 text-muted-foreground transition hover:text-foreground"
-        >
-          <X className="h-4 w-4" />
-        </button>
-        <div className="flex-1 min-w-0">
-          <h2 className="font-serif text-2xl text-foreground">{route.name}</h2>
-          {route.description && (
-            <p className="mt-0.5 text-sm text-muted-foreground">{route.description}</p>
-          )}
+      <div className="mb-6 flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+        <div className="flex items-start gap-2.5 min-w-0">
+          <button
+            type="button"
+            onClick={onBack}
+            className="mt-0.5 rounded-lg border border-border p-1.5 text-muted-foreground transition hover:text-foreground shrink-0"
+            title="Back to routes list"
+          >
+            <X className="h-4 w-4" />
+          </button>
+          <div className="min-w-0">
+            <h2 className="font-serif text-xl sm:text-2xl text-foreground truncate">{route.name}</h2>
+            {route.description && (
+              <p className="mt-0.5 text-xs text-muted-foreground line-clamp-2">{route.description}</p>
+            )}
+          </div>
         </div>
-        <div className="flex flex-wrap gap-2">
+        <div className="flex items-center gap-1.5 self-start sm:self-auto shrink-0 flex-wrap">
           <button
             type="button"
             onClick={onOpenSettings}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:border-primary hover:text-foreground"
+            className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition hover:border-primary hover:text-foreground"
           >
-            <Settings className="inline mr-1 h-3 w-3" />SMS Config
+            <Settings className="inline mr-1 h-3.5 w-3.5" />SMS Config
           </button>
           <button
             type="button"
             onClick={onReset}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:border-primary hover:text-primary"
+            className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition hover:border-primary hover:text-primary"
           >
-            <RefreshCw className="inline mr-1 h-3 w-3" />Reset
+            <RefreshCw className="inline mr-1 h-3.5 w-3.5" />Reset
           </button>
           <button
             type="button"
             onClick={onDelete}
-            className="rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:border-destructive hover:text-destructive"
+            className="rounded-lg border border-border px-2.5 py-1.5 text-xs text-muted-foreground transition hover:border-destructive hover:text-destructive"
           >
-            <Trash2 className="inline mr-1 h-3 w-3" />Delete
+            <Trash2 className="inline mr-1 h-3.5 w-3.5" />Delete
           </button>
         </div>
       </div>
 
       {/* Progress summary */}
-      <div className="mb-6 rounded-2xl border border-border bg-card p-5">
+      <div className="mb-6 rounded-2xl border border-border bg-card p-4 sm:p-5">
         <div className="mb-2 flex items-center justify-between text-sm font-medium">
           <span className="text-foreground">{done} of {total} homes visited</span>
-          <span className="text-primary">{pct}%</span>
+          <span className="text-primary font-semibold">{pct}%</span>
         </div>
-        <div className="h-3 overflow-hidden rounded-full bg-secondary">
+        <div className="h-2.5 sm:h-3 overflow-hidden rounded-full bg-secondary">
           <div
             className="h-full rounded-full bg-primary transition-all duration-500"
             style={{ width: `${pct}%` }}
@@ -1260,7 +1263,7 @@ function RouteDetail({
       {/* Stops list */}
       <div className="mb-4 space-y-3">
         {route.stops.length === 0 && !addingStop && (
-          <div className="rounded-2xl border border-dashed border-border p-10 text-center">
+          <div className="rounded-2xl border border-dashed border-border p-8 sm:p-10 text-center">
             <Home className="mx-auto mb-3 h-8 w-8 text-muted-foreground/40" />
             <p className="text-sm text-muted-foreground">
               No stops yet. Add houses below in the sequence you'll visit them.
@@ -1285,7 +1288,7 @@ function RouteDetail({
           return (
             <div
               key={stop.id}
-              className={`group relative flex items-center gap-3 rounded-2xl border p-4 transition ${
+              className={`group rounded-2xl border p-3.5 sm:p-4 transition ${
                 stop.visited
                   ? "border-green-200 bg-green-50/60 dark:border-green-800 dark:bg-green-950/20"
                   : isNext
@@ -1293,127 +1296,139 @@ function RouteDetail({
                   : "border-border bg-card"
               }`}
             >
-              {/* Stop number / status icon */}
-              <div
-                className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold ${
-                  stop.visited
-                    ? "bg-green-500 text-white"
-                    : isNext
-                    ? "bg-primary text-primary-foreground"
-                    : "bg-secondary text-muted-foreground"
-                }`}
-              >
-                {stop.visited ? <Check className="h-3.5 w-3.5" /> : i + 1}
+              {/* Top Row: Number, Family Name, Status Badge, Management Icons */}
+              <div className="flex items-start justify-between gap-2.5">
+                <div className="flex items-start gap-2.5 min-w-0 flex-1">
+                  {/* Stop number badge */}
+                  <div
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold mt-0.5 ${
+                      stop.visited
+                        ? "bg-green-500 text-white"
+                        : isNext
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-secondary text-muted-foreground"
+                    }`}
+                  >
+                    {stop.visited ? <Check className="h-3.5 w-3.5" /> : i + 1}
+                  </div>
+
+                  {/* Name, Next badge, Phone, Address */}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className={`font-medium text-sm sm:text-base break-words ${stop.visited ? "line-through text-muted-foreground" : "text-foreground"}`}>
+                        {stop.name}
+                      </span>
+                      {isNext && !stop.visited && (
+                        <span className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] font-semibold text-primary shrink-0">
+                          Next House
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      {stop.phone && (
+                        <span className="flex items-center gap-1 font-mono">
+                          <Phone className="h-3 w-3 shrink-0" /> {stop.phone}
+                        </span>
+                      )}
+                      {stop.address && (
+                        <span className="flex items-center gap-1">
+                          <MapPin className="h-3 w-3 shrink-0" /> {stop.address}
+                        </span>
+                      )}
+                    </div>
+
+                    {stop.visited && stop.visitedAt && (
+                      <p className="mt-1 text-xs text-green-600 dark:text-green-400 font-medium">
+                        ✓ Visited at {new Date(stop.visitedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
+                      </p>
+                    )}
+                  </div>
+                </div>
+
+                {/* Management tools (Reorder, Edit, Delete) - always visible on mobile! */}
+                <div className="flex items-center gap-0.5 shrink-0">
+                  <div className="flex flex-col">
+                    <button
+                      type="button"
+                      onClick={() => moveStop(i, -1)}
+                      disabled={i === 0}
+                      className="rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-20"
+                      title="Move up"
+                    >
+                      <ChevronUp className="h-3.5 w-3.5" />
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => moveStop(i, 1)}
+                      disabled={i === route.stops.length - 1}
+                      className="rounded p-1 text-muted-foreground hover:text-foreground disabled:opacity-20"
+                      title="Move down"
+                    >
+                      <ChevronDown className="h-3.5 w-3.5" />
+                    </button>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setEditingStopId(stop.id)}
+                    className="rounded-lg p-1.5 text-muted-foreground hover:bg-secondary hover:text-foreground transition"
+                    title="Edit stop"
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteStop(stop.id)}
+                    className="rounded-lg p-1.5 text-muted-foreground hover:bg-destructive/10 hover:text-destructive transition"
+                    title="Remove stop"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                  </button>
+                </div>
               </div>
 
-              {/* Info */}
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-2">
-                  <span className={`font-medium text-sm ${stop.visited ? "line-through text-muted-foreground" : "text-foreground"}`}>
-                    {stop.name}
-                  </span>
-                  {isNext && !stop.visited && (
-                    <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-medium text-primary">
-                      Next House
-                    </span>
+              {/* Bottom Action Row: Quick Notify + Mark Visited / Unmark */}
+              <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
+                <div>
+                  {!stop.visited && stop.phone && (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        onManualNotify(
+                          lastVisitedStop ? lastVisitedStop.name : "the previous house",
+                          stop
+                        )
+                      }
+                      title="Send notification to this house"
+                      className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10 transition"
+                    >
+                      <MessageSquare className="h-3.5 w-3.5" />
+                      <span className="text-[11px] font-medium">Notify</span>
+                    </button>
                   )}
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-                  {stop.phone && (
-                    <span className="flex items-center gap-1 font-mono">
-                      <Phone className="h-3 w-3" /> {stop.phone}
-                    </span>
-                  )}
-                  {stop.address && (
-                    <span className="flex items-center gap-1">
-                      <MapPin className="h-3 w-3" /> {stop.address}
-                    </span>
+
+                <div>
+                  {stop.visited ? (
+                    <button
+                      type="button"
+                      onClick={() => onUnmarkVisited(stop.id)}
+                      className="flex items-center gap-1.5 rounded-lg border border-border px-3 py-1.5 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+                    >
+                      <Circle className="h-3.5 w-3.5" />
+                      <span>Unmark</span>
+                    </button>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => onMarkVisited(stop.id)}
+                      className="flex items-center gap-1.5 rounded-xl bg-primary px-4 py-2 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90 active:scale-95"
+                    >
+                      <CheckCircle2 className="h-3.5 w-3.5" />
+                      <span>Mark Visited</span>
+                    </button>
                   )}
                 </div>
-                {stop.visited && stop.visitedAt && (
-                  <p className="mt-0.5 text-xs text-green-600 dark:text-green-400">
-                    Visited {new Date(stop.visitedAt).toLocaleTimeString("en-IN", { hour: "2-digit", minute: "2-digit" })}
-                  </p>
-                )}
-              </div>
-
-              {/* Reorder */}
-              <div className="flex shrink-0 flex-col gap-0.5 opacity-0 transition group-hover:opacity-100">
-                <button
-                  type="button"
-                  onClick={() => moveStop(i, -1)}
-                  disabled={i === 0}
-                  className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-20"
-                >
-                  <ChevronUp className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => moveStop(i, 1)}
-                  disabled={i === route.stops.length - 1}
-                  className="rounded p-0.5 text-muted-foreground hover:text-foreground disabled:opacity-20"
-                >
-                  <ChevronDown className="h-3.5 w-3.5" />
-                </button>
-              </div>
-
-              {/* Actions */}
-              <div className="flex shrink-0 items-center gap-1.5">
-                {stop.visited ? (
-                  <button
-                    type="button"
-                    onClick={() => onUnmarkVisited(stop.id)}
-                    title="Click to unmark visited"
-                    className="flex items-center gap-1 rounded-lg border border-border px-2.5 py-1 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground"
-                  >
-                    <Circle className="h-3.5 w-3.5" />
-                    <span className="hidden sm:inline">Unmark</span>
-                  </button>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => onMarkVisited(stop.id)}
-                    title="Mark this house visited"
-                    className="flex items-center gap-1.5 rounded-lg bg-primary px-3 py-1.5 text-xs font-medium text-primary-foreground transition hover:bg-primary/90 shadow-sm"
-                  >
-                    <CheckCircle2 className="h-3.5 w-3.5" />
-                    <span>Mark Visited</span>
-                  </button>
-                )}
-
-                {/* Quick notify button for next/unvisited house */}
-                {!stop.visited && stop.phone && (
-                  <button
-                    type="button"
-                    onClick={() =>
-                      onManualNotify(
-                        lastVisitedStop ? lastVisitedStop.name : "the previous house",
-                        stop
-                      )
-                    }
-                    title="Send notification to this house"
-                    className="rounded-lg p-1.5 text-primary hover:bg-primary/10 transition"
-                  >
-                    <MessageSquare className="h-3.5 w-3.5" />
-                  </button>
-                )}
-
-                <button
-                  type="button"
-                  onClick={() => setEditingStopId(stop.id)}
-                  className="rounded-lg p-1.5 text-muted-foreground opacity-0 transition hover:bg-secondary hover:text-foreground group-hover:opacity-100"
-                  title="Edit stop"
-                >
-                  <Pencil className="h-3.5 w-3.5" />
-                </button>
-                <button
-                  type="button"
-                  onClick={() => deleteStop(stop.id)}
-                  className="rounded-lg p-1.5 text-muted-foreground opacity-0 transition hover:bg-destructive/10 hover:text-destructive group-hover:opacity-100"
-                  title="Remove stop"
-                >
-                  <Trash2 className="h-3.5 w-3.5" />
-                </button>
               </div>
             </div>
           );

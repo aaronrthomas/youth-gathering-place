@@ -5,6 +5,7 @@ import { site } from "@/data/site";
 
 const nav = [
   { to: "/", label: "Home" },
+  { to: "/tracker", label: "Live Route" },
   { to: "/events", label: "Events" },
   { to: "/gallery", label: "Gallery" },
   { to: "/execom", label: "Execom" },
