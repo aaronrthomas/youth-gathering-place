@@ -23,6 +23,7 @@ import {
   ChevronUp,
   AlertCircle,
 } from "lucide-react";
+import { RouteTracker } from "@/components/RouteTracker";
 import {
   adminStorage,
   uploadGalleryImage,
@@ -155,7 +156,7 @@ function LoginGate({ onSuccess }: { onSuccess: () => void }) {
 }
 
 // ─── Dashboard ───────────────────────────────────────────────────────────────
-type Tab = "events" | "past" | "rhythm" | "gallery";
+type Tab = "events" | "past" | "rhythm" | "gallery" | "routes";
 
 function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>("events");
@@ -171,6 +172,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
     { id: "past", label: "Past Events" },
     { id: "rhythm", label: "Weekly Rhythm" },
     { id: "gallery", label: "Gallery" },
+    { id: "routes", label: "Route Tracker" },
   ];
 
   return (
@@ -251,6 +253,9 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
             images={gallery}
           />
         )}
+        {tab === "routes" && (
+          <RouteTracker />
+        )}
       </div>
     </div>
   );
@@ -317,14 +322,22 @@ function EventsPanel({
   function moveUp(index: number) {
     if (index === 0) return;
     const copy = [...events];
-    [copy[index - 1], copy[index]] = [copy[index], copy[index - 1]];
+    const prev = copy[index - 1];
+    const curr = copy[index];
+    if (!prev || !curr) return;
+    copy[index - 1] = curr;
+    copy[index] = prev;
     onSave(copy);
   }
 
   function moveDown(index: number) {
     if (index === events.length - 1) return;
     const copy = [...events];
-    [copy[index], copy[index + 1]] = [copy[index + 1], copy[index]];
+    const next = copy[index + 1];
+    const curr = copy[index];
+    if (!next || !curr) return;
+    copy[index + 1] = curr;
+    copy[index] = next;
     onSave(copy);
   }
 
