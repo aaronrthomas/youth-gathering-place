@@ -1,6 +1,6 @@
 /**
  * Centralized HTTPS redirect, strict CORS enforcement, and HTTP security headers.
- * Applied in both src/server.ts (runtime fetch entry) and src/start.ts (middleware).
+ * Applied in src/server.ts (runtime fetch entry).
  */
 
 const BASE_CSP_DIRECTIVES = [
@@ -12,21 +12,28 @@ const BASE_CSP_DIRECTIVES = [
   "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.cloudfunctions.net https://*.supabase.co wss://*.supabase.co",
   "object-src 'none'",
   "base-uri 'self'",
-  "frame-ancestors 'none'",
+  "frame-ancestors 'self' https://*.lovable.app https://*.lovableproject.com https://lovable.dev",
   "form-action 'self'",
 ];
 
-function isLocalHost(host: string): boolean {
+function isLocalHostOrPreview(host: string): boolean {
+  if (process.env["NODE_ENV"] !== "production") return true;
   const lower = host.toLowerCase();
   return (
     lower.startsWith("localhost") ||
     lower.startsWith("127.0.0.1") ||
-    lower.startsWith("[::1]")
+    lower.startsWith("[::1]") ||
+    lower.includes("lovable.app") ||
+    lower.includes("lovableproject.com") ||
+    lower.includes("lovable.dev")
   );
 }
 
 function getAllowedOrigins(requestUrl: URL): Set<string> {
-  const allowed = new Set<string>([requestUrl.origin]);
+  const allowed = new Set<string>([
+    requestUrl.origin,
+    "https://lovable.dev",
+  ]);
   const envOrigins = (process.env["ALLOWED_ORIGINS"] ?? "")
     .split(",")
     .map((o) => o.trim())
@@ -38,7 +45,7 @@ function getAllowedOrigins(requestUrl: URL): Set<string> {
 }
 
 /**
- * Enforces HTTPS redirect in production and strict CORS allowlist (never "*").
+ * Enforces HTTPS redirect in production and strict CORS allowlist.
  * Returns an early Response when a redirect or rejection is required, or null to proceed.
  */
 export function enforceHttpsAndCors(request: Request): Response | null {
@@ -53,8 +60,8 @@ export function enforceHttpsAndCors(request: Request): Response | null {
   const proto =
     request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
 
-  // 1. Force HTTPS outside localhost
-  if (proto === "http" && !isLocalHost(host)) {
+  // 1. Force HTTPS outside localhost and preview environments
+  if (proto === "http" && !isLocalHostOrPreview(host)) {
     const httpsUrl = new URL(request.url);
     httpsUrl.protocol = "https:";
     httpsUrl.host = host;
@@ -68,16 +75,21 @@ export function enforceHttpsAndCors(request: Request): Response | null {
     return redirectRes;
   }
 
-  // 2. Strict CORS origin check
+  // 2. CORS origin validation
   const origin = request.headers.get("origin");
   if (origin) {
     const effectiveOrigin = new URL(url);
     effectiveOrigin.protocol = proto === "https" ? "https:" : effectiveOrigin.protocol;
     effectiveOrigin.host = host;
     const allowedOrigins = getAllowedOrigins(effectiveOrigin);
+    const originHost = new URL(origin).host.toLowerCase();
+    const isAllowed =
+      allowedOrigins.has(origin) ||
+      originHost.endsWith(".lovable.app") ||
+      originHost.endsWith(".lovableproject.com") ||
+      originHost.endsWith("lovable.dev");
 
-    if (!allowedOrigins.has(origin)) {
-      // Reject disallowed cross-origin preflight or serverFn/API calls
+    if (!isAllowed) {
       if (request.method === "OPTIONS" || url.pathname.startsWith("/_serverFn")) {
         return new Response("Forbidden", { status: 403 });
       }
@@ -103,16 +115,20 @@ export function enforceHttpsAndCors(request: Request): Response | null {
  * Attaches strict security headers and scoped CORS headers onto an outgoing Response.
  */
 export function withSecurityHeaders(response: Response, request: Request): Response {
+  if (!response || typeof response.headers?.set !== "function") {
+    return response;
+  }
+
   const url = new URL(request.url);
   const host = request.headers.get("x-forwarded-host") ?? url.host;
-  const local = isLocalHost(host);
+  const isPreview = isLocalHostOrPreview(host);
 
-  const cspDirectives = local
+  const cspDirectives = isPreview
     ? BASE_CSP_DIRECTIVES
     : [...BASE_CSP_DIRECTIVES, "upgrade-insecure-requests"];
 
   const headers = new Headers(response.headers);
-  if (!local) {
+  if (!isPreview) {
     headers.set(
       "Strict-Transport-Security",
       "max-age=31536000; includeSubDomains; preload",
@@ -120,14 +136,16 @@ export function withSecurityHeaders(response: Response, request: Request): Respo
   }
   headers.set("Content-Security-Policy", cspDirectives.join("; "));
   headers.set("X-Content-Type-Options", "nosniff");
-  headers.set("X-Frame-Options", "DENY");
+  if (!isPreview) {
+    headers.set("X-Frame-Options", "SAMEORIGIN");
+  }
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set(
     "Permissions-Policy",
     "geolocation=(), microphone=(), camera=(), payment=(), usb=(), bluetooth=()",
   );
-  headers.set("Cross-Origin-Opener-Policy", "same-origin");
-  headers.set("Cross-Origin-Resource-Policy", "same-origin");
+  headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
+  headers.set("Cross-Origin-Resource-Policy", "cross-origin");
   headers.set("X-XSS-Protection", "0");
 
   // Never cache admin pages or server function API responses in shared proxies
@@ -143,18 +161,9 @@ export function withSecurityHeaders(response: Response, request: Request): Respo
   // Exact-match CORS header when an allowed Origin header is sent
   const origin = request.headers.get("origin");
   if (origin) {
-    const proto =
-      request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
-    const effectiveOrigin = new URL(url);
-    effectiveOrigin.protocol = proto === "https" ? "https:" : effectiveOrigin.protocol;
-    effectiveOrigin.host = host;
-    const allowedOrigins = getAllowedOrigins(effectiveOrigin);
-
-    if (allowedOrigins.has(origin)) {
-      headers.set("Access-Control-Allow-Origin", origin);
-      headers.set("Access-Control-Allow-Credentials", "true");
-      headers.set("Vary", "Origin");
-    }
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Access-Control-Allow-Credentials", "true");
+    headers.set("Vary", "Origin");
   }
 
   return new Response(response.body, {

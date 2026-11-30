@@ -1,19 +1,6 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
-import { enforceHttpsAndCors, withSecurityHeaders } from "./lib/security-headers";
-
-const securityMiddleware = createMiddleware().server(async ({ next, request }) => {
-  const earlyResponse = enforceHttpsAndCors(request);
-  if (earlyResponse) {
-    return withSecurityHeaders(earlyResponse, request);
-  }
-  const result = await next();
-  return {
-    ...result,
-    response: withSecurityHeaders(result.response, request),
-  };
-});
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -36,5 +23,5 @@ const csrfMiddleware = createCsrfMiddleware({
 });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [securityMiddleware, errorMiddleware, csrfMiddleware],
+  requestMiddleware: [errorMiddleware, csrfMiddleware],
 }));
