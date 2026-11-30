@@ -1472,21 +1472,64 @@ function RouteDetail({
 
               {/* Bottom Action Row: Quick Notify + Mark Visited / Unmark */}
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/50 pt-2.5">
-                <div>
-                  {!stop.visited && stop.phone && (
+                <div className="flex items-center gap-1.5 flex-wrap">
+                  {stop.phone ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() =>
+                          triggerWhatsApp(
+                            stop.phone,
+                            buildNotificationMessage(
+                              lastVisitedStop ? lastVisitedStop.name : "the previous house",
+                              stop.name
+                            )
+                          )
+                        }
+                        title={`Send WhatsApp message to ${stop.name}`}
+                        className="flex items-center gap-1 rounded-lg bg-green-600 px-2.5 py-1.5 text-[11px] font-semibold text-white hover:bg-green-700 transition shadow-sm"
+                      >
+                        <MessageCircle className="h-3 w-3" />
+                        <span>WhatsApp</span>
+                      </button>
+
+                      <a
+                        href={getSmsUrl(
+                          stop.phone,
+                          buildNotificationMessage(
+                            lastVisitedStop ? lastVisitedStop.name : "the previous house",
+                            stop.name
+                          )
+                        )}
+                        title={`Send SMS message from phone to ${stop.name}`}
+                        className="flex items-center gap-1 rounded-lg border border-border bg-secondary/80 px-2.5 py-1.5 text-[11px] font-medium text-foreground hover:bg-secondary transition"
+                      >
+                        <Smartphone className="h-3 w-3 text-primary" />
+                        <span>SMS</span>
+                      </a>
+
+                      <button
+                        type="button"
+                        onClick={() =>
+                          onManualNotify(
+                            lastVisitedStop ? lastVisitedStop.name : "the previous house",
+                            stop
+                          )
+                        }
+                        title="Open Notification Modal (API SMS, Phone SMS, QR Code)"
+                        className="flex items-center gap-1 rounded-lg border border-primary/30 bg-primary/5 px-2.5 py-1.5 text-[11px] font-medium text-primary hover:bg-primary/10 transition"
+                      >
+                        <Zap className="h-3 w-3" />
+                        <span>API SMS</span>
+                      </button>
+                    </>
+                  ) : (
                     <button
                       type="button"
-                      onClick={() =>
-                        onManualNotify(
-                          lastVisitedStop ? lastVisitedStop.name : "the previous house",
-                          stop
-                        )
-                      }
-                      title="Send notification to this house"
-                      className="flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs text-primary hover:bg-primary/10 transition"
+                      onClick={() => setEditingStopId(stop.id)}
+                      className="text-[11px] text-muted-foreground hover:text-primary transition underline"
                     >
-                      <MessageSquare className="h-3.5 w-3.5" />
-                      <span className="text-[11px] font-medium">Notify</span>
+                      + Add Phone for SMS/WhatsApp
                     </button>
                   )}
                 </div>
