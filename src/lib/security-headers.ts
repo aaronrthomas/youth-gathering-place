@@ -43,6 +43,12 @@ function getAllowedOrigins(requestUrl: URL): Set<string> {
  */
 export function enforceHttpsAndCors(request: Request): Response | null {
   const url = new URL(request.url);
+
+  // Prohibit any source map probing
+  if (url.pathname.endsWith(".map")) {
+    return new Response("Not Found", { status: 404 });
+  }
+
   const host = request.headers.get("x-forwarded-host") ?? url.host;
   const proto =
     request.headers.get("x-forwarded-proto") ?? url.protocol.replace(":", "");
@@ -131,6 +137,7 @@ export function withSecurityHeaders(response: Response, request: Request): Respo
     url.pathname.startsWith("/_serverFn")
   ) {
     headers.set("Cache-Control", "no-store, max-age=0");
+    headers.set("X-Robots-Tag", "noindex, nofollow, noarchive");
   }
 
   // Exact-match CORS header when an allowed Origin header is sent

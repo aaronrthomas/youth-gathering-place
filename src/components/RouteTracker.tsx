@@ -1,20 +1,8 @@
 /**
  * RouteTracker
  *
- * Admin panel section to manage a carol/visit route.
- * - Admin can create routes with an ordered list of houses (name + phone).
- * - Houses can be reordered, edited, deleted.
- * - "Mark Visited" marks a house done in Firestore immediately and opens
- *   a notification popup with options to Send SMS (Free API), Phone SMS, WhatsApp, or Copy.
- * - Free Messaging Channels:
- *     1. WhatsApp (100% Free, Unlimited, Zero-Recharge, works on all phones + web)
- *     2. Twilio (Free trial with ~$15 in free credits, no upfront deposit)
- *     3. Fast2SMS (Indian gateway - note: TRAI requires ₹100 deposit to unlock API route)
- *     4. Phone SMS (Uses team member's daily 100 free SMS on Jio/Airtel/Vi)
- *     5. Textbelt (Free 1 test SMS/day)
- * - All data lives in Firestore:
- *     siteData/routeTracker  { routes: RouteDoc[] }
- *     siteData/smsSettings   { provider, fast2smsApiKey, twilio*, textbeltApiKey }
+ * Carol and house visit route manager.
+ * Supports team messaging alerts via WhatsApp, SMS, and clipboard integration.
  */
 
 import { useState, useEffect, useCallback } from "react";
