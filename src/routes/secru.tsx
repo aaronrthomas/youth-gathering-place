@@ -56,7 +56,7 @@ import {
 // Never store auth flags in localStorage/sessionStorage.
 
 // ─── Route ───────────────────────────────────────────────────────────────────
-export const Route = createFileRoute("/admin")({
+export const Route = createFileRoute("/secru")({
   head: () => ({
     meta: [
       { title: "Admin — Yuvajana Sakhyam, Pattor" },

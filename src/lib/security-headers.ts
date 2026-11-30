@@ -125,7 +125,11 @@ export function withSecurityHeaders(response: Response, request: Request): Respo
   headers.set("X-XSS-Protection", "0");
 
   // Never cache admin pages or server function API responses in shared proxies
-  if (url.pathname.startsWith("/admin") || url.pathname.startsWith("/_serverFn")) {
+  if (
+    url.pathname.startsWith("/secru") ||
+    url.pathname.startsWith("/admin") ||
+    url.pathname.startsWith("/_serverFn")
+  ) {
     headers.set("Cache-Control", "no-store, max-age=0");
   }
 
