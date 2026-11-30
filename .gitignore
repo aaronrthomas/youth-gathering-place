@@ -16,15 +16,15 @@ dist-ssr
 .nitro
 *.local
 
-# Environment variables (Firebase credentials — never commit)
+# Environment variables & secrets (NEVER commit)
 .env
-.env.local
-.env.*.local
+.env.*
 !.env.example
+.dev.vars
+.dev.vars.*
 
 # Wrangler / Cloudflare
 .wrangler/
-.dev.vars
 
 # Editor directories and files
 .vscode/*

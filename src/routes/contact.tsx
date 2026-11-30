@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useState, type FormEvent } from "react";
-import { MapPin, Phone, Mail, Instagram, MessageCircle } from "lucide-react";
+import { MapPin, Phone, Mail, Instagram, MessageCircle, AlertCircle } from "lucide-react";
 import { site, weeklyRhythm } from "@/data/site";
+import { ContactFormSchema, isSafeExternalHttpUrl } from "@/lib/validation";
 
 export const Route = createFileRoute("/contact")({
   head: () => ({
@@ -24,9 +25,21 @@ export const Route = createFileRoute("/contact")({
 
 function ContactPage() {
   const [sent, setSent] = useState(false);
+  const [formError, setFormError] = useState<string | null>(null);
 
   function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
+    setFormError(null);
+    const fd = new FormData(e.currentTarget);
+    const parsed = ContactFormSchema.safeParse({
+      name: String(fd.get("name") ?? ""),
+      contact: String(fd.get("contact") ?? ""),
+      message: String(fd.get("message") ?? ""),
+    });
+    if (!parsed.success) {
+      setFormError(parsed.error.issues[0]?.message ?? "Please check the fields and try again.");
+      return;
+    }
     setSent(true);
   }
 
@@ -56,6 +69,11 @@ function ContactPage() {
             </div>
           ) : (
             <form onSubmit={handleSubmit} className="space-y-5">
+              {formError && (
+                <p className="flex items-center gap-1.5 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+                  <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {formError}
+                </p>
+              )}
               <div>
                 <label htmlFor="name" className="text-sm text-foreground">
                   Your name
@@ -64,6 +82,7 @@ function ContactPage() {
                   id="name"
                   name="name"
                   required
+                  maxLength={100}
                   className="mt-2 w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm text-foreground outline-none focus:border-primary"
                 />
               </div>
@@ -75,6 +94,7 @@ function ContactPage() {
                   id="contact"
                   name="contact"
                   required
+                  maxLength={120}
                   className="mt-2 w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm text-foreground outline-none focus:border-primary"
                 />
               </div>
@@ -87,6 +107,7 @@ function ContactPage() {
                   name="message"
                   rows={5}
                   required
+                  maxLength={2000}
                   className="mt-2 w-full rounded-lg border border-input bg-background px-4 py-2.5 text-sm text-foreground outline-none focus:border-primary"
                 />
               </div>
@@ -118,18 +139,26 @@ function ContactPage() {
               </p>
             </div>
             <div className="mt-5 flex gap-3">
-              <a
-                href={site.instagram}
-                className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs text-foreground hover:border-primary hover:text-primary"
-              >
-                <Instagram className="h-4 w-4" /> Instagram
-              </a>
-              <a
-                href={site.whatsapp}
-                className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs text-foreground hover:border-primary hover:text-primary"
-              >
-                <MessageCircle className="h-4 w-4" /> WhatsApp
-              </a>
+              {isSafeExternalHttpUrl(site.instagram) && (
+                <a
+                  href={site.instagram}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs text-foreground hover:border-primary hover:text-primary"
+                >
+                  <Instagram className="h-4 w-4" /> Instagram
+                </a>
+              )}
+              {isSafeExternalHttpUrl(site.whatsapp) && (
+                <a
+                  href={site.whatsapp}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex items-center gap-2 rounded-full border border-border px-4 py-2 text-xs text-foreground hover:border-primary hover:text-primary"
+                >
+                  <MessageCircle className="h-4 w-4" /> WhatsApp
+                </a>
+              )}
             </div>
           </div>
 

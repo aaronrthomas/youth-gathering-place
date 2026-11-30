@@ -1,0 +1,24 @@
+rules_version = '2';
+
+// Deploy with: firebase deploy --only storage
+// Or paste into Firebase Console -> Storage -> Rules
+
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Public read for gallery images; strict admin + type + 4 MB limit for writes
+    match /gallery/{fileName} {
+      allow read: if true;
+      allow write: if request.auth != null
+                   && request.auth.token.admin == true
+                   && request.resource != null
+                   && request.resource.size <= 4 * 1024 * 1024
+                   && request.resource.contentType.matches('image/(jpeg|png|webp|gif)');
+      allow delete: if request.auth != null && request.auth.token.admin == true;
+    }
+
+    // Deny-by-default for all other storage paths
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

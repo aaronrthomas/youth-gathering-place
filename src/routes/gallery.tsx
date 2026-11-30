@@ -1,7 +1,8 @@
-﻿import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute } from "@tanstack/react-router";
 import { useState, useEffect, useCallback } from "react";
 import { X, ChevronLeft, ChevronRight, Images } from "lucide-react";
 import { useAdminData, type GalleryImage } from "@/hooks/useAdminData";
+import { isSafeImageUrl } from "@/lib/validation";
 
 export const Route = createFileRoute("/gallery")({
   head: () => ({
@@ -18,7 +19,8 @@ export const Route = createFileRoute("/gallery")({
 });
 
 function GalleryPage() {
-  const { gallery: images } = useAdminData();
+  const { gallery: rawImages } = useAdminData();
+  const images = rawImages.filter((img) => isSafeImageUrl(img.src));
   const [lightboxIndex, setLightboxIndex] = useState<number | null>(null);
 
   const openLightbox = (index: number) => setLightboxIndex(index);

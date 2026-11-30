@@ -1,0 +1,42 @@
+rules_version = '2';
+
+// Deploy with: firebase deploy --only firestore:rules
+// Or paste into Firebase Console -> Firestore Database -> Rules
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Helper: verifies caller is a signed-in Firebase Auth admin user
+    function isAdmin() {
+      return request.auth != null && request.auth.token.admin == true;
+    }
+
+    // Publicly readable site data (STRICT document allowlist — excludes smsSettings)
+    match /siteData/{docId} {
+      allow read: if docId in [
+        'events',
+        'pastEvents',
+        'weeklyRhythm',
+        'gallery',
+        'routeTracker'
+      ];
+
+      // Prevent arbitrary client writes without Firebase Auth admin claims
+      allow write: if isAdmin();
+    }
+
+    // Gateway preference document (no secrets stored; admin-only)
+    match /siteData/smsSettings {
+      allow read, write: if isAdmin();
+    }
+
+    // Private parishioner contact numbers for route visitation
+    match /privateData/{docId} {
+      allow read, write: if isAdmin();
+    }
+
+    // Deny-by-default for everything else
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

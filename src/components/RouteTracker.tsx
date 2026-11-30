@@ -48,14 +48,20 @@ import {
 } from "lucide-react";
 import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
-import { sendSmsServerFn, type SendSmsResult } from "@/lib/sms";
+import {
+  getSmsProviderStatusServerFn,
+  sendSmsServerFn,
+  type SendSmsResult,
+  type SmsProviderStatus,
+} from "@/lib/sms";
+import { RouteInputSchema, StopInputSchema } from "@/lib/validation";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export type HouseStop = {
   id: string;
   name: string;        // house name / family name
-  phone: string;       // phone number to SMS/WhatsApp
+  phone: string;       // kept private in privateData/routeContacts (empty on public doc)
   address?: string;    // optional short address / landmark
   visited: boolean;
   visitedAt?: string | undefined;  // ISO timestamp
@@ -69,13 +75,10 @@ export type RouteDoc = {
   stops: HouseStop[];
 };
 
+export type SmsProvider = "fast2sms" | "twilio" | "textbelt";
+
 export type SmsSettings = {
-  provider: "fast2sms" | "twilio" | "textbelt";
-  fast2smsApiKey?: string;
-  twilioAccountSid?: string;
-  twilioAuthToken?: string;
-  twilioFromPhone?: string;
-  textbeltApiKey?: string;
+  provider: SmsProvider;
 };
 
 export type NotifyModalData = {
@@ -88,28 +91,57 @@ export type NotifyModalData = {
 // ─── Firestore helpers ────────────────────────────────────────────────────────
 
 const FS = "siteData";
+const FS_PRIVATE = "privateData";
 const DOC_ROUTES = "routeTracker";
+const DOC_CONTACTS = "routeContacts";
 const DOC_SETTINGS = "smsSettings";
+
+type RouteContactsMap = Record<string, Record<string, string>>;
 
 const defaultSmsSettings: SmsSettings = {
   provider: "fast2sms",
-  fast2smsApiKey: "",
-  twilioAccountSid: "",
-  twilioAuthToken: "",
-  twilioFromPhone: "",
-  textbeltApiKey: "textbelt",
 };
 
 async function saveRoutes(routes: RouteDoc[]) {
-  await setDoc(doc(db, FS, DOC_ROUTES), { routes });
+  // Strip private phone numbers from public siteData/routeTracker so public visitors
+  // never receive parishioner contact numbers over Firestore queries.
+  const publicRoutes: RouteDoc[] = routes.map((r) => ({
+    ...r,
+    stops: r.stops.map((s) => ({
+      ...s,
+      phone: "",
+    })),
+  }));
+
+  const contactsMap: RouteContactsMap = {};
+  for (const r of routes) {
+    const stopsMap: Record<string, string> = {};
+    for (const s of r.stops) {
+      if (s.phone) {
+        stopsMap[s.id] = s.phone;
+      }
+    }
+    contactsMap[r.id] = stopsMap;
+  }
+
+  await Promise.all([
+    setDoc(doc(db, FS, DOC_ROUTES), { routes: publicRoutes }),
+    setDoc(doc(db, FS_PRIVATE, DOC_CONTACTS), { contacts: contactsMap }),
+  ]);
 }
 
 async function saveSmsSettings(settings: SmsSettings) {
-  await setDoc(doc(db, FS, DOC_SETTINGS), settings);
+  // Store ONLY non-secret gateway selection; API keys live strictly in server env vars.
+  await setDoc(doc(db, FS, DOC_SETTINGS), { provider: settings.provider });
 }
 
 function uid() {
-  return Math.random().toString(36).slice(2, 9);
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID().slice(0, 12);
+  }
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 // ─── Messaging helpers ────────────────────────────────────────────────────────
@@ -134,7 +166,7 @@ function getSmsUrl(phone: string, body: string): string {
 function triggerWhatsApp(phone: string, body: string) {
   const clean = cleanPhoneForWhatsApp(phone);
   const encoded = encodeURIComponent(body);
-  window.open(`https://wa.me/${clean}?text=${encoded}`, "_blank");
+  window.open(`https://wa.me/${clean}?text=${encoded}`, "_blank", "noopener,noreferrer");
 }
 
 function buildNotificationMessage(visitedName: string, nextName: string): string {
@@ -144,8 +176,15 @@ function buildNotificationMessage(visitedName: string, nextName: string): string
 // ─── Main component ───────────────────────────────────────────────────────────
 
 export function RouteTracker() {
-  const [routes, setRoutes] = useState<RouteDoc[]>([]);
+  const [rawRoutes, setRawRoutes] = useState<RouteDoc[]>([]);
+  const [contactsMap, setContactsMap] = useState<RouteContactsMap>({});
   const [smsSettings, setSmsSettings] = useState<SmsSettings>(defaultSmsSettings);
+  const [providerStatus, setProviderStatus] = useState<SmsProviderStatus>({
+    authenticated: false,
+    fast2sms: false,
+    twilio: false,
+    textbelt: false,
+  });
   const [loading, setLoading] = useState(true);
   const [activeRouteId, setActiveRouteId] = useState<string | null>(null);
   const [view, setView] = useState<"list" | "detail" | "newRoute">("list");
@@ -153,21 +192,56 @@ export function RouteTracker() {
   const [notifyModal, setNotifyModal] = useState<NotifyModalData | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
 
-  // ── Firestore subscriptions ──
+  // Merge public route stops with private contact phone numbers
+  const routes: RouteDoc[] = rawRoutes.map((r) => ({
+    ...r,
+    stops: r.stops.map((s) => ({
+      ...s,
+      phone: contactsMap[r.id]?.[s.id] ?? s.phone ?? "",
+    })),
+  }));
+
+  // ── Firestore subscriptions & server SMS provider status ──
   useEffect(() => {
     const unsubRoutes = onSnapshot(doc(db, FS, DOC_ROUTES), (snap) => {
-      setRoutes(snap.exists() ? (snap.data()["routes"] as RouteDoc[]) : []);
+      setRawRoutes(snap.exists() ? (snap.data()["routes"] as RouteDoc[]) : []);
       setLoading(false);
     });
 
-    const unsubSettings = onSnapshot(doc(db, FS, DOC_SETTINGS), (snap) => {
-      if (snap.exists()) {
-        setSmsSettings(snap.data() as SmsSettings);
-      }
-    });
+    const unsubContacts = onSnapshot(
+      doc(db, FS_PRIVATE, DOC_CONTACTS),
+      (snap) => {
+        if (snap.exists()) {
+          setContactsMap((snap.data()["contacts"] as RouteContactsMap) ?? {});
+        }
+      },
+      () => {
+        // Ignore read error if privateData rules haven't been deployed yet
+      },
+    );
+
+    const unsubSettings = onSnapshot(
+      doc(db, FS, DOC_SETTINGS),
+      (snap) => {
+        if (snap.exists()) {
+          const prov = snap.data()["provider"] as SmsProvider | undefined;
+          if (prov === "fast2sms" || prov === "twilio" || prov === "textbelt") {
+            setSmsSettings({ provider: prov });
+          }
+        }
+      },
+      () => {
+        // Ignore read error if rules lock smsSettings
+      },
+    );
+
+    getSmsProviderStatusServerFn()
+      .then(setProviderStatus)
+      .catch(() => {});
 
     return () => {
       unsubRoutes();
+      unsubContacts();
       unsubSettings();
     };
   }, []);
@@ -370,11 +444,12 @@ export function RouteTracker() {
       {showSettingsModal && (
         <SmsSettingsModal
           initial={smsSettings}
+          providerStatus={providerStatus}
           onSave={async (saved) => {
             setSmsSettings(saved);
             await saveSmsSettings(saved);
             setShowSettingsModal(false);
-            showToast("SMS API Settings saved ✓");
+            showToast("SMS Gateway preference saved ✓");
           }}
           onClose={() => setShowSettingsModal(false)}
         />
@@ -431,23 +506,12 @@ function NotifyModal({
     setSendingApi(true);
     setApiResult(null);
 
-    const apiKey =
-      smsSettings.provider === "fast2sms"
-        ? smsSettings.fast2smsApiKey
-        : smsSettings.provider === "textbelt"
-        ? smsSettings.textbeltApiKey
-        : undefined;
-
     try {
       const res = await sendSmsServerFn({
         data: {
           phone: data.nextHousePhone,
           message: msg,
           provider: smsSettings.provider,
-          apiKey,
-          twilioAccountSid: smsSettings.twilioAccountSid,
-          twilioAuthToken: smsSettings.twilioAuthToken,
-          twilioFromPhone: smsSettings.twilioFromPhone,
         },
       });
       setApiResult(res);
@@ -456,7 +520,7 @@ function NotifyModal({
         success: false,
         provider: smsSettings.provider,
         message: "Request failed",
-        error: err instanceof Error ? err.message : String(err),
+        error: err instanceof Error ? err.message : "Could not send SMS",
       });
     } finally {
       setSendingApi(false);
@@ -571,10 +635,11 @@ function NotifyModal({
                 smsUrl
               )}`}
               alt="Scan to send SMS"
+              referrerPolicy="no-referrer"
               className="h-36 w-36 rounded-xl border bg-white p-2 shadow-sm"
             />
             <p className="mt-2 text-[11px] text-muted-foreground">
-              Opens your phone's Messages app with {data.nextHouseName}'s number & text pre-filled!
+              Opens your phone's Messages app with {data.nextHouseName}'s number & text pre-filled! Note: QR image is generated via api.qrserver.com.
             </p>
           </div>
         )}
@@ -663,30 +728,20 @@ function NotifyModal({
 
 function SmsSettingsModal({
   initial,
+  providerStatus,
   onSave,
   onClose,
 }: {
   initial: SmsSettings;
+  providerStatus: SmsProviderStatus;
   onSave: (settings: SmsSettings) => void;
   onClose: () => void;
 }) {
-  const [provider, setProvider] = useState<"fast2sms" | "twilio" | "textbelt">(initial.provider);
-  const [fast2smsApiKey, setFast2smsApiKey] = useState(initial.fast2smsApiKey ?? "");
-  const [twilioAccountSid, setTwilioAccountSid] = useState(initial.twilioAccountSid ?? "");
-  const [twilioAuthToken, setTwilioAuthToken] = useState(initial.twilioAuthToken ?? "");
-  const [twilioFromPhone, setTwilioFromPhone] = useState(initial.twilioFromPhone ?? "");
-  const [textbeltApiKey, setTextbeltApiKey] = useState(initial.textbeltApiKey ?? "textbelt");
+  const [provider, setProvider] = useState<SmsProvider>(initial.provider);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    onSave({
-      provider,
-      fast2smsApiKey: fast2smsApiKey.trim(),
-      twilioAccountSid: twilioAccountSid.trim(),
-      twilioAuthToken: twilioAuthToken.trim(),
-      twilioFromPhone: twilioFromPhone.trim(),
-      textbeltApiKey: textbeltApiKey.trim(),
-    });
+    onSave({ provider });
   }
 
   return (
@@ -695,7 +750,7 @@ function SmsSettingsModal({
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2 text-primary font-medium">
             <Settings className="h-5 w-5" />
-            <span>SMS API Configuration</span>
+            <span>SMS Gateway Configuration</span>
           </div>
           <button
             type="button"
@@ -709,7 +764,7 @@ function SmsSettingsModal({
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
             <label className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-muted-foreground">
-              Select API Gateway
+              Select Active Gateway
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <label
@@ -730,7 +785,7 @@ function SmsSettingsModal({
                   />
                 </div>
                 <span className="mt-1 text-[10px] text-muted-foreground leading-tight">
-                  India (+91). Requires ₹100 deposit to unlock API.
+                  India (+91) · {providerStatus.fast2sms ? "Key configured ✓" : "Key not set"}
                 </span>
               </label>
 
@@ -752,7 +807,7 @@ function SmsSettingsModal({
                   />
                 </div>
                 <span className="mt-1 text-[10px] text-muted-foreground leading-tight">
-                  Global. $15 free trial credits on signup.
+                  Global · {providerStatus.twilio ? "Configured ✓" : "Not configured"}
                 </span>
               </label>
 
@@ -774,139 +829,44 @@ function SmsSettingsModal({
                   />
                 </div>
                 <span className="mt-1 text-[10px] text-muted-foreground leading-tight">
-                  1 free test SMS per day.
+                  1 free test SMS/day · {providerStatus.textbelt ? "Ready ✓" : "Disabled"}
                 </span>
               </label>
             </div>
           </div>
 
-          {provider === "fast2sms" && (
-            <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
-              <div className="flex items-start justify-between">
-                <div>
-                  <h4 className="font-medium text-xs text-foreground">Fast2SMS Configuration</h4>
-                  <p className="text-[11px] text-muted-foreground">
-                    Get an API key from{" "}
-                    <a
-                      href="https://www.fast2sms.com"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="text-primary underline inline-flex items-center gap-0.5"
-                    >
-                      fast2sms.com <ExternalLink className="h-2.5 w-2.5" />
-                    </a>
-                  </p>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-muted-foreground font-mono">
-                  Authorization API Key:
-                </label>
-                <input
-                  type="text"
-                  value={fast2smsApiKey}
-                  onChange={(e) => setFast2smsApiKey(e.target.value)}
-                  placeholder="Paste your Fast2SMS API Key"
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none ring-ring transition focus:ring-2"
-                />
-              </div>
-
-              <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
-                ⚠️ <strong>Note on Fast2SMS:</strong> Indian telecom regulations require Fast2SMS users to add a one-time minimum ₹100 recharge to activate API routes.
-                If you do not want to spend ₹100, use <strong>WhatsApp</strong> (100% free) or <strong>Twilio</strong> ($15 free trial).
-              </div>
-            </div>
-          )}
-
-          {provider === "twilio" && (
-            <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
-              <div>
-                <h4 className="font-medium text-xs text-foreground">Twilio Free Trial ($15 Credits)</h4>
-                <p className="text-[11px] text-muted-foreground">
-                  Sign up for a free trial at{" "}
-                  <a
-                    href="https://www.twilio.com"
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="text-primary underline inline-flex items-center gap-0.5"
-                  >
-                    twilio.com <ExternalLink className="h-2.5 w-2.5" />
-                  </a>
-                </p>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-muted-foreground">
-                  Twilio Account SID:
-                </label>
-                <input
-                  type="text"
-                  value={twilioAccountSid}
-                  onChange={(e) => setTwilioAccountSid(e.target.value)}
-                  placeholder="ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none ring-ring transition focus:ring-2"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-muted-foreground">
-                  Twilio Auth Token:
-                </label>
-                <input
-                  type="password"
-                  value={twilioAuthToken}
-                  onChange={(e) => setTwilioAuthToken(e.target.value)}
-                  placeholder="Auth Token"
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none ring-ring transition focus:ring-2"
-                />
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-muted-foreground">
-                  Twilio From Phone Number:
-                </label>
-                <input
-                  type="text"
-                  value={twilioFromPhone}
-                  onChange={(e) => setTwilioFromPhone(e.target.value)}
-                  placeholder="+1234567890"
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none ring-ring transition focus:ring-2"
-                />
-              </div>
-            </div>
-          )}
-
-          {provider === "textbelt" && (
-            <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
-              <div>
-                <h4 className="font-medium text-xs text-foreground">Textbelt API Key</h4>
-                <p className="text-[11px] text-muted-foreground">
-                  The default key <code>textbelt</code> gives 1 free test SMS per day.
-                </p>
-              </div>
-
-              <div>
-                <label className="mb-1 block text-xs text-muted-foreground font-mono">
-                  API Key:
-                </label>
-                <input
-                  type="text"
-                  value={textbeltApiKey}
-                  onChange={(e) => setTextbeltApiKey(e.target.value)}
-                  placeholder="textbelt"
-                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none ring-ring transition focus:ring-2"
-                />
-              </div>
-            </div>
-          )}
+          <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-2 text-xs text-muted-foreground">
+            <p className="font-medium text-foreground">
+              Server-Side Credentials (Zero Client Exposure)
+            </p>
+            <p className="leading-relaxed">
+              For security, API keys and Auth Tokens are never stored in browser code or Firestore. Set credentials in your server host environment variables (never with a <code>VITE_</code> prefix):
+            </p>
+            {provider === "fast2sms" && (
+              <ul className="list-disc pl-4 font-mono text-[11px] space-y-1">
+                <li>FAST2SMS_API_KEY</li>
+              </ul>
+            )}
+            {provider === "twilio" && (
+              <ul className="list-disc pl-4 font-mono text-[11px] space-y-1">
+                <li>TWILIO_ACCOUNT_SID</li>
+                <li>TWILIO_AUTH_TOKEN</li>
+                <li>TWILIO_FROM_PHONE</li>
+              </ul>
+            )}
+            {provider === "textbelt" && (
+              <ul className="list-disc pl-4 font-mono text-[11px] space-y-1">
+                <li>TEXTBELT_API_KEY (defaults to &quot;textbelt&quot; free key)</li>
+              </ul>
+            )}
+          </div>
 
           <div className="flex gap-2 pt-2">
             <button
               type="submit"
               className="flex-1 rounded-xl bg-primary py-2.5 text-xs font-medium text-primary-foreground transition hover:bg-primary/90"
             >
-              Save Configuration
+              Save Gateway Selection
             </button>
             <button
               type="button"
@@ -1060,11 +1020,17 @@ function NewRouteForm({
 }) {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
+  const [formError, setFormError] = useState<string | null>(null);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
-    onSave(name.trim(), description.trim());
+    const parsed = RouteInputSchema.safeParse({ name, description });
+    if (!parsed.success) {
+      setFormError(parsed.error.issues[0]?.message ?? "Invalid route details");
+      return;
+    }
+    setFormError(null);
+    onSave(parsed.data.name, parsed.data.description);
   }
 
   return (
@@ -1081,6 +1047,11 @@ function NewRouteForm({
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-4 rounded-2xl border border-border bg-card p-6">
+        {formError && (
+          <p className="flex items-center gap-1.5 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+            <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {formError}
+          </p>
+        )}
         <div>
           <label className="mb-1.5 block text-xs font-medium uppercase tracking-widest text-muted-foreground">
             Route Name *
@@ -1482,11 +1453,17 @@ function StopForm({
   const [name, setName] = useState(initial?.name ?? "");
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
+  const [formError, setFormError] = useState<string | null>(null);
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim()) return;
-    onSave(name.trim(), phone.trim(), address.trim());
+    const parsed = StopInputSchema.safeParse({ name, phone, address });
+    if (!parsed.success) {
+      setFormError(parsed.error.issues[0]?.message ?? "Invalid stop details");
+      return;
+    }
+    setFormError(null);
+    onSave(parsed.data.name, parsed.data.phone, parsed.data.address);
   }
 
   return (
@@ -1497,6 +1474,11 @@ function StopForm({
       <p className="mb-3 text-xs font-medium uppercase tracking-widest text-primary">
         {initial ? "Edit Stop" : "New Stop"}
       </p>
+      {formError && (
+        <p className="mb-3 flex items-center gap-1.5 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+          <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {formError}
+        </p>
+      )}
       <div className="grid gap-3 sm:grid-cols-2">
         <div>
           <label className="mb-1 block text-xs text-muted-foreground">

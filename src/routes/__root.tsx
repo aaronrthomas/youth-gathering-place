@@ -42,7 +42,9 @@ function NotFoundComponent() {
 
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   const err = error instanceof Error ? error : new Error(String(error));
-  console.error(err);
+  if (import.meta.env.DEV) {
+    console.error(err);
+  }
   const router = useRouter();
   useEffect(() => {
     reportLovableError(err, { boundary: "tanstack_root_error_component" });

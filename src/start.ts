@@ -1,6 +1,19 @@
 import { createStart, createCsrfMiddleware, createMiddleware } from "@tanstack/react-start";
 
 import { renderErrorPage } from "./lib/error-page";
+import { enforceHttpsAndCors, withSecurityHeaders } from "./lib/security-headers";
+
+const securityMiddleware = createMiddleware().server(async ({ next, request }) => {
+  const earlyResponse = enforceHttpsAndCors(request);
+  if (earlyResponse) {
+    return withSecurityHeaders(earlyResponse, request);
+  }
+  const result = await next();
+  return {
+    ...result,
+    response: withSecurityHeaders(result.response, request),
+  };
+});
 
 const errorMiddleware = createMiddleware().server(async ({ next }) => {
   try {
@@ -17,13 +30,11 @@ const errorMiddleware = createMiddleware().server(async ({ next }) => {
   }
 });
 
-// Start installs this automatically when src/start.ts is absent; defining the
-// file opts out, so re-add it explicitly to keep server functions protected
-// from cross-site requests.
+// Protect all server functions against cross-site requests.
 const csrfMiddleware = createCsrfMiddleware({
   filter: (ctx) => ctx.handlerType === "serverFn",
 });
 
 export const startInstance = createStart(() => ({
-  requestMiddleware: [errorMiddleware, csrfMiddleware],
+  requestMiddleware: [securityMiddleware, errorMiddleware, csrfMiddleware],
 }));

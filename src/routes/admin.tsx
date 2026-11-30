@@ -1,10 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import {
   useState,
+  useEffect,
   useRef,
   useCallback,
   type FormEvent,
 } from "react";
+import {
+  getAdminSessionServerFn,
+  logoutAdminServerFn,
+  verifyAdminPassword,
+} from "@/lib/auth";
+import {
+  EventSchema,
+  WeeklySlotSchema,
+  isSafeImageUrl,
+  validateImageFile,
+} from "@/lib/validation";
 import {
   Plus,
   Pencil,
@@ -40,13 +52,8 @@ import {
 } from "@/data/site";
 
 // ─── Auth ────────────────────────────────────────────────────────────────────
-const ADMIN_PASSWORD = "ys-pattor-2026"; // Change this!
-const AUTH_KEY = "admin:authenticated";
-
-function isAuthenticated() {
-  if (typeof window === "undefined") return false;
-  return sessionStorage.getItem(AUTH_KEY) === "true";
-}
+// Authentication is verified server-side via signed HttpOnly SameSite=Strict cookies.
+// Never store auth flags in localStorage/sessionStorage.
 
 // ─── Route ───────────────────────────────────────────────────────────────────
 export const Route = createFileRoute("/admin")({
@@ -54,6 +61,7 @@ export const Route = createFileRoute("/admin")({
     meta: [
       { title: "Admin — Yuvajana Sakhyam, Pattor" },
       { name: "robots", content: "noindex, nofollow" },
+      { name: "referrer", content: "no-referrer" },
     ],
   }),
   component: AdminPage,
@@ -61,7 +69,12 @@ export const Route = createFileRoute("/admin")({
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 function uid() {
-  return Math.random().toString(36).slice(2, 9);
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
+    return crypto.randomUUID().slice(0, 12);
+  }
+  const bytes = new Uint8Array(6);
+  crypto.getRandomValues(bytes);
+  return Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
 function emptyEvent(): CommunityEvent {
@@ -77,7 +90,29 @@ function emptyEvent(): CommunityEvent {
 
 // ─── Main page ───────────────────────────────────────────────────────────────
 function AdminPage() {
-  const [authed, setAuthed] = useState(isAuthenticated);
+  const [authed, setAuthed] = useState<boolean | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getAdminSessionServerFn()
+      .then((res) => {
+        if (active) setAuthed(res.authenticated);
+      })
+      .catch(() => {
+        if (active) setAuthed(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  if (authed === null) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4 text-sm text-muted-foreground">
+        Verifying session…
+      </div>
+    );
+  }
 
   if (!authed) {
     return <LoginGate onSuccess={() => setAuthed(true)} />;
@@ -89,16 +124,30 @@ function AdminPage() {
 // ─── Login gate ──────────────────────────────────────────────────────────────
 function LoginGate({ onSuccess }: { onSuccess: () => void }) {
   const [pw, setPw] = useState("");
-  const [error, setError] = useState(false);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [locked, setLocked] = useState(false);
 
-  function handleSubmit(e: FormEvent) {
+  async function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    if (pw === ADMIN_PASSWORD) {
-      sessionStorage.setItem(AUTH_KEY, "true");
-      onSuccess();
-    } else {
-      setError(true);
-      setPw("");
+    if (locked || loading) return;
+    setLoading(true);
+    setErrorMsg(null);
+
+    try {
+      const result = await verifyAdminPassword({ data: { password: pw } });
+      if (result.ok) {
+        setPw("");
+        onSuccess();
+      } else {
+        setErrorMsg(result.error);
+        if (result.retryAfterSec) setLocked(true);
+        setPw("");
+      }
+    } catch {
+      setErrorMsg("Could not reach the server. Please try again.");
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -131,23 +180,26 @@ function LoginGate({ onSuccess }: { onSuccess: () => void }) {
               value={pw}
               onChange={(e) => {
                 setPw(e.target.value);
-                setError(false);
+                setErrorMsg(null);
               }}
               className="w-full rounded-xl border border-border bg-card px-4 py-3 text-sm text-foreground outline-none ring-ring transition focus:ring-2"
               placeholder="Enter admin password"
               autoFocus
+              disabled={locked || loading}
+              autoComplete="current-password"
             />
-            {error && (
+            {errorMsg && (
               <p className="mt-2 flex items-center gap-1.5 text-xs text-destructive">
-                <AlertCircle className="h-3.5 w-3.5" /> Incorrect password
+                <AlertCircle className="h-3.5 w-3.5" /> {errorMsg}
               </p>
             )}
           </div>
           <button
             type="submit"
-            className="w-full rounded-xl bg-primary py-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90"
+            disabled={locked || loading}
+            className="w-full rounded-xl bg-primary py-3 text-sm font-medium text-primary-foreground transition hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Sign in
+            {loading ? "Signing in…" : locked ? "Too many attempts — wait and retry" : "Sign in"}
           </button>
         </form>
       </div>
@@ -162,9 +214,12 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
   const [tab, setTab] = useState<Tab>("events");
   const { events, pastEvents, weeklyRhythm, gallery } = useAdminData();
 
-  function handleLogout() {
-    sessionStorage.removeItem(AUTH_KEY);
-    onLogout();
+  async function handleLogout() {
+    try {
+      await logoutAdminServerFn();
+    } finally {
+      onLogout();
+    }
   }
 
   const tabs: { id: Tab; label: string }[] = [
@@ -468,14 +523,22 @@ function EventModal({
   onClose: () => void;
 }) {
   const [form, setForm] = useState<CommunityEvent>(event);
+  const [formError, setFormError] = useState<string | null>(null);
 
   function set(field: keyof CommunityEvent, value: string) {
+    setFormError(null);
     setForm((prev) => ({ ...prev, [field]: value }));
   }
 
   function handleSubmit(e: FormEvent) {
     e.preventDefault();
-    onSave({ ...form, id: form.id || uid() });
+    const candidate = { ...form, id: form.id || uid() };
+    const parsed = EventSchema.safeParse(candidate);
+    if (!parsed.success) {
+      setFormError(parsed.error.issues[0]?.message ?? "Invalid event fields.");
+      return;
+    }
+    onSave(parsed.data);
   }
 
   const fields: {
@@ -527,6 +590,11 @@ function EventModal({
 
         {/* Form */}
         <form onSubmit={handleSubmit} className="space-y-4 px-6 py-5">
+          {formError && (
+            <p className="flex items-center gap-1.5 rounded-lg bg-destructive/10 px-3 py-2 text-xs text-destructive">
+              <AlertCircle className="h-3.5 w-3.5 shrink-0" /> {formError}
+            </p>
+          )}
           {fields.map((f) => (
             <div key={f.key}>
               <label
@@ -607,11 +675,14 @@ function WeeklyRhythmPanel({
     detail: "",
   });
 
+  const [rhythmError, setRhythmError] = useState<string | null>(null);
+
   function setField(
     index: number,
     field: keyof WeeklySlot,
     value: string,
   ) {
+    setRhythmError(null);
     setLocal((prev) =>
       prev.map((s, i) => (i === index ? { ...s, [field]: value } : s)),
     );
@@ -622,14 +693,27 @@ function WeeklyRhythmPanel({
   }
 
   function addSlot() {
-    if (!newSlot.title.trim()) return;
-    setLocal((prev) => [...prev, { ...newSlot }]);
+    const parsed = WeeklySlotSchema.safeParse(newSlot);
+    if (!parsed.success) {
+      setRhythmError(parsed.error.issues[0]?.message ?? "Please complete all required fields.");
+      return;
+    }
+    setLocal((prev) => [...prev, parsed.data]);
     setNewSlot({ day: "", time: "", title: "", detail: "" });
     setAdding(false);
+    setRhythmError(null);
   }
 
   function handleSave() {
+    for (const slot of local) {
+      const parsed = WeeklySlotSchema.safeParse(slot);
+      if (!parsed.success) {
+        setRhythmError(parsed.error.issues[0]?.message ?? "All schedule slots must be valid.");
+        return;
+      }
+    }
     onSave(local);
+    setRhythmError(null);
     setSaved(true);
     setTimeout(() => setSaved(false), 3000);
   }
@@ -660,6 +744,12 @@ function WeeklyRhythmPanel({
           </button>
         </div>
       </div>
+
+      {rhythmError && (
+        <div className="mb-4 flex items-center gap-2 rounded-xl bg-destructive/10 px-4 py-3 text-sm font-medium text-destructive">
+          <AlertCircle className="h-4 w-4" /> {rhythmError}
+        </div>
+      )}
 
       {saved && (
         <div className="mb-4 flex items-center gap-2 rounded-xl bg-primary/10 px-4 py-3 text-sm font-medium text-primary">
@@ -774,26 +864,24 @@ function GalleryPanel({
 
   const processFiles = useCallback(
     async (files: FileList | null) => {
-      if (!files) return;
+      if (!files || files.length === 0) return;
       setError("");
-      const MAX_SIZE = 10 * 1024 * 1024; // 10 MB per image (Storage has no 4 MB limit)
-      const allowed = Array.from(files).filter((f) =>
-        f.type.startsWith("image/"),
-      );
-      if (allowed.length === 0) {
-        setError("Please select image files (JPEG, PNG, WebP, GIF).");
-        return;
-      }
-      const oversized = allowed.find((f) => f.size > MAX_SIZE);
-      if (oversized) {
-        setError(`"${oversized.name}" is too large (max 10 MB).`);
-        return;
+
+      const fileList = Array.from(files);
+      const validFiles: File[] = [];
+      for (const file of fileList) {
+        const check = await validateImageFile(file);
+        if (!check.valid) {
+          setError(check.error);
+          return;
+        }
+        validFiles.push(file);
       }
 
       setUploading(true);
       try {
         const uploaded = await Promise.all(
-          allowed.map((file) => uploadGalleryImage(file, uid())),
+          validFiles.map((file) => uploadGalleryImage(file, uid())),
         );
         const updated = [...images, ...uploaded];
         await adminStorage.saveGallery(updated);
@@ -863,7 +951,7 @@ function GalleryPanel({
         <input
           ref={fileRef}
           type="file"
-          accept="image/*"
+          accept=".jpg,.jpeg,.png,.webp,.gif,image/jpeg,image/png,image/webp,image/gif"
           multiple
           className="hidden"
           onChange={handleFileChange}
@@ -918,17 +1006,19 @@ function GalleryPanel({
       )}
 
       <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4">
-        {images.map((img) => (
-          <GalleryCard
-            key={img.id}
-            image={img}
-            isEditing={editingId === img.id}
-            onEdit={() => setEditingId(img.id)}
-            onCancelEdit={() => setEditingId(null)}
-            onSaveCaption={(c) => updateCaption(img.id, c)}
-            onDelete={() => deleteImage(img.id)}
-          />
-        ))}
+        {images
+          .filter((img) => isSafeImageUrl(img.src))
+          .map((img) => (
+            <GalleryCard
+              key={img.id}
+              image={img}
+              isEditing={editingId === img.id}
+              onEdit={() => setEditingId(img.id)}
+              onCancelEdit={() => setEditingId(null)}
+              onSaveCaption={(c) => updateCaption(img.id, c.trim().slice(0, 120))}
+              onDelete={() => deleteImage(img.id)}
+            />
+          ))}
       </div>
     </section>
   );

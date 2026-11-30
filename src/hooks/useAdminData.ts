@@ -6,14 +6,14 @@
  * All data is stored in Firestore so every visitor sees the latest admin
  * edits in real-time across all devices.
  *
- * Gallery images are uploaded to Firebase Storage; only the download URLs
- * (+ captions) are stored in Firestore — avoiding the 1 MB document limit.
+ * Gallery images are uploaded to Supabase Storage or Firebase Storage; only download URLs
+ * (+ sanitized captions) are stored in Firestore.
  *
- * Firestore structure:
- *   siteData/events        { items: CommunityEvent[] }
- *   siteData/pastEvents    { items: CommunityEvent[] }
- *   siteData/weeklyRhythm  { items: WeeklySlot[]     }
- *   siteData/gallery       { items: GalleryImage[]   }  ← URLs, not base64
+ * Security controls on uploads & deletes:
+ *   - Strict MIME allowlist (JPEG, PNG, WebP, GIF — blocks SVG XSS)
+ *   - Strict extension + binary magic-byte header verification
+ *   - Max 4 MB file size enforcement
+ *   - Files are renamed to random UUIDs to prevent path traversal & overwriting
  */
 
 import { useState, useEffect } from "react";
@@ -26,6 +26,7 @@ import {
 } from "firebase/storage";
 import { db, storage } from "@/lib/firebase";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
+import { validateImageFile } from "@/lib/validation";
 import {
   events as defaultEvents,
   pastEvents as defaultPastEvents,
@@ -35,7 +36,7 @@ import {
 
 export type GalleryImage = {
   id: string;
-  src: string;   // Firebase Storage download URL
+  src: string;   // Storage download URL
   caption: string;
 };
 
@@ -46,29 +47,20 @@ export type WeeklySlot = {
   detail: string;
 };
 
-// ---------------------------------------------------------------------------
-// Firestore helpers
-// ---------------------------------------------------------------------------
-
 const FS = "siteData"; // Firestore collection name
+const SAFE_STORAGE_FILENAME_RE = /^[a-zA-Z0-9._-]+$/;
 
 async function writeDoc<T>(docId: string, items: T) {
   await setDoc(doc(db, FS, docId), { items });
 }
 
-// ---------------------------------------------------------------------------
-// Hook
-// ---------------------------------------------------------------------------
-
 export function useAdminData() {
-  // Start with static defaults so SSR and the first paint are instant.
   const [events, setEvents] = useState<CommunityEvent[]>(defaultEvents);
   const [pastEvents, setPastEvents] = useState<CommunityEvent[]>(defaultPastEvents);
   const [weeklyRhythm, setWeeklyRhythm] = useState<WeeklySlot[]>(defaultWeeklyRhythm);
   const [gallery, setGallery] = useState<GalleryImage[]>([]);
 
   useEffect(() => {
-    // Subscribe to Firestore — updates arrive on ALL devices in real-time.
     const unsubEvents = onSnapshot(doc(db, FS, "events"), (snap) => {
       setEvents(snap.exists() ? (snap.data()["items"] as CommunityEvent[]) : defaultEvents);
     });
@@ -96,83 +88,107 @@ export function useAdminData() {
   return { events, pastEvents, weeklyRhythm, gallery };
 }
 
-// ---------------------------------------------------------------------------
-// adminStorage — called by admin.tsx to persist changes
-// ---------------------------------------------------------------------------
-
 /**
- * Upload one File to Supabase Storage (bucket: 'gallery') and return a GalleryImage record
- * with the permanent public download URL.
+ * Validate binary signature, rename file to UUID, upload to Storage, and return metadata.
  */
 export async function uploadGalleryImage(
   file: File,
   id: string,
 ): Promise<GalleryImage> {
-  const sanitizedName = file.name.replace(/[^a-zA-Z0-9.-]/g, "_");
-  const fileName = `${id}_${sanitizedName}`;
+  const check = await validateImageFile(file);
+  if (!check.valid) {
+    throw new Error(check.error);
+  }
+
+  // Always rename uploaded files using a cryptographic UUID + validated extension
+  const uuid =
+    typeof crypto !== "undefined" && typeof crypto.randomUUID === "function"
+      ? crypto.randomUUID()
+      : `${id}-${Date.now()}`;
+  const safeFileName = `${uuid}.${check.ext}`;
+  const cleanCaption = file.name.replace(/\.[^.]+$/, "").slice(0, 120);
 
   if (isSupabaseConfigured) {
     const { error: uploadError } = await supabase.storage
       .from("gallery")
-      .upload(fileName, file, {
+      .upload(safeFileName, file, {
         cacheControl: "3600",
         upsert: false,
+        contentType: file.type,
       });
 
     if (uploadError) {
-      throw new Error(`Supabase Storage upload failed: ${uploadError.message}`);
+      throw new Error(`Upload failed: ${uploadError.message}`);
     }
 
-    const { data } = supabase.storage.from("gallery").getPublicUrl(fileName);
+    const { data } = supabase.storage.from("gallery").getPublicUrl(safeFileName);
 
     return {
       id,
       src: data.publicUrl,
-      caption: file.name.replace(/\.[^.]+$/, ""),
+      caption: cleanCaption,
     };
   }
 
-  // Fallback to Firebase Storage if Supabase is not yet configured in .env
   try {
-    const storageRef = ref(storage, `gallery/${fileName}`);
-    await uploadBytes(storageRef, file);
+    const storageRef = ref(storage, `gallery/${safeFileName}`);
+    await uploadBytes(storageRef, file, { contentType: file.type });
     const src = await getDownloadURL(storageRef);
     return {
       id,
       src,
-      caption: file.name.replace(/\.[^.]+$/, ""),
+      caption: cleanCaption,
     };
   } catch {
     throw new Error(
-      "Supabase Storage is not configured yet. Please add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY to your .env file.",
+      "Image storage is not configured. Check Supabase or Firebase Storage settings.",
     );
   }
 }
 
 /**
- * Delete an image from Supabase Storage or Firebase Storage by its URL.
- * Fails silently if the file is already gone.
+ * Safely delete an image from Storage after strictly validating the target URL and basename
+ * to prevent path traversal or arbitrary object references.
  */
 export async function deleteGalleryImage(src: string): Promise<void> {
   try {
-    if (src.includes("/storage/v1/object/public/gallery/")) {
-      const parts = src.split("/storage/v1/object/public/gallery/");
-      if (parts[1]) {
-        const filePath = decodeURIComponent(parts[1]);
-        await supabase.storage.from("gallery").remove([filePath]);
+    const parsed = new URL(src);
+    if (parsed.protocol !== "https:") return;
+
+    const supabaseMarker = "/storage/v1/object/public/gallery/";
+    if (parsed.pathname.includes(supabaseMarker)) {
+      const configuredUrl = ((import.meta.env["VITE_SUPABASE_URL"] as string | undefined) || "").trim();
+      if (configuredUrl) {
+        const expectedHost = new URL(configuredUrl).host;
+        if (parsed.host !== expectedHost) return;
+      }
+
+      const rawObject = parsed.pathname.split(supabaseMarker)[1] ?? "";
+      const decoded = decodeURIComponent(rawObject);
+      // Reject directory traversal, slashes, backslashes, or weird characters
+      if (
+        !decoded ||
+        decoded.includes("..") ||
+        decoded.includes("/") ||
+        decoded.includes("\\") ||
+        !SAFE_STORAGE_FILENAME_RE.test(decoded)
+      ) {
         return;
       }
+
+      await supabase.storage.from("gallery").remove([decoded]);
+      return;
     }
-    // Backward-compatibility: delete from Firebase Storage if it was hosted there
+
     if (
-      src.includes("firebasestorage.app") ||
-      src.includes("firebasestorage.googleapis.com")
+      parsed.host.endsWith(".firebasestorage.app") ||
+      parsed.host === "firebasestorage.googleapis.com"
     ) {
       const fileRef = ref(storage, src);
       await deleteObject(fileRef);
     }
   } catch {
-    // File already deleted or URL not a Storage path — ignore.
+    // Invalid URL or already deleted — ignore safely.
   }
 }
 
@@ -182,4 +198,3 @@ export const adminStorage = {
   saveWeeklyRhythm: (data: WeeklySlot[]) => writeDoc("weeklyRhythm", data),
   saveGallery: (data: GalleryImage[]) => writeDoc("gallery", data),
 };
-
