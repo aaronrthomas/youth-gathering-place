@@ -16,9 +16,9 @@ export type AdminAuthResult =
   | { ok: true }
   | { ok: false; error: string; retryAfterSec?: number | undefined };
 
-const LOGIN_MAX_ATTEMPTS = 5;
-const LOGIN_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
-const LOGIN_LOCKOUT_MS = 15 * 60 * 1000; // 15 minutes
+const LOGIN_MAX_ATTEMPTS = 10;
+const LOGIN_WINDOW_MS = 10 * 60 * 1000; // 10 minutes
+const LOGIN_LOCKOUT_MS = 5 * 60 * 1000; // 5 minutes
 
 export const verifyAdminPassword = createServerFn({ method: "POST" })
   .validator((d: unknown) => {

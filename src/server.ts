@@ -47,6 +47,21 @@ function isH3SwallowedErrorBody(body: string): boolean {
 
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
+    if (env && typeof env === "object") {
+      try {
+        (globalThis as Record<string, unknown>)["__env__"] = env;
+        if (typeof process !== "undefined" && process.env) {
+          for (const [key, val] of Object.entries(env)) {
+            if (typeof val === "string" && !process.env[key]) {
+              process.env[key] = val;
+            }
+          }
+        }
+      } catch {
+        // Ignore if environment object is immutable
+      }
+    }
+
     const earlyResponse = enforceHttpsAndCors(request);
     if (earlyResponse) {
       return withSecurityHeaders(earlyResponse, request);
