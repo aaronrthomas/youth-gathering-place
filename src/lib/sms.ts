@@ -29,6 +29,10 @@ const SendSmsSchema = z.object({
   phone: PhoneSchema,
   message: MessageSchema,
   provider: z.enum(["fast2sms", "textbelt", "twilio"]).optional(),
+  apiKey: z.string().trim().max(256).optional(),
+  twilioAccountSid: z.string().trim().max(128).optional(),
+  twilioAuthToken: z.string().trim().max(128).optional(),
+  twilioFromPhone: z.string().trim().max(32).optional(),
 });
 
 export type SendSmsInput = z.infer<typeof SendSmsSchema>;
@@ -46,6 +50,23 @@ export type SmsProviderStatus = {
   twilio: boolean;
   textbelt: boolean;
 };
+
+function getServerEnv(key: string): string {
+  try {
+    if (typeof process !== "undefined" && process.env && process.env[key]) {
+      return (process.env[key] ?? "").trim();
+    }
+  } catch {}
+  try {
+    const g = globalThis as Record<string, unknown>;
+    if (g[key] && typeof g[key] === "string") return (g[key] as string).trim();
+    if (g["__env__"] && typeof g["__env__"] === "object") {
+      const val = (g["__env__"] as Record<string, unknown>)[key];
+      if (typeof val === "string") return val.trim();
+    }
+  } catch {}
+  return "";
+}
 
 const SMS_RATE_LIMIT = 30;
 const SMS_WINDOW_MS = 15 * 60 * 1000;
@@ -66,12 +87,12 @@ export const getSmsProviderStatusServerFn = createServerFn({
     };
   }
 
-  const fast2sms = Boolean((process.env["FAST2SMS_API_KEY"] ?? "").trim());
-  const sid = (process.env["TWILIO_ACCOUNT_SID"] ?? "").trim();
-  const token = (process.env["TWILIO_AUTH_TOKEN"] ?? "").trim();
-  const from = (process.env["TWILIO_FROM_PHONE"] ?? "").trim();
+  const fast2sms = Boolean(getServerEnv("FAST2SMS_API_KEY"));
+  const sid = getServerEnv("TWILIO_ACCOUNT_SID");
+  const token = getServerEnv("TWILIO_AUTH_TOKEN");
+  const from = getServerEnv("TWILIO_FROM_PHONE");
   const twilio = Boolean(TWILIO_SID_RE.test(sid) && token && from);
-  const textbelt = Boolean((process.env["TEXTBELT_API_KEY"] ?? "textbelt").trim());
+  const textbelt = Boolean(getServerEnv("TEXTBELT_API_KEY") || true);
 
   return {
     authenticated: true,
@@ -132,14 +153,18 @@ export const sendSmsServerFn = createServerFn({ method: "POST" })
 
     // ─── 1. Fast2SMS ───────────────────────────────────────────────────────────
     if (provider === "fast2sms") {
-      const key = (process.env["FAST2SMS_API_KEY"] ?? "").trim();
+      const key = (
+        data.apiKey?.trim() ||
+        getServerEnv("FAST2SMS_API_KEY")
+      ).trim();
+
       if (!key) {
         return {
           success: false,
           provider: "Fast2SMS",
-          message: "Fast2SMS not configured",
+          message: "Fast2SMS API Key missing",
           error:
-            "Set FAST2SMS_API_KEY in server environment variables (without VITE_ prefix).",
+            "Please click 'SMS API Config' (gear icon) to paste your Fast2SMS API Key, or use free WhatsApp / Phone SMS.",
         };
       }
 
@@ -148,7 +173,7 @@ export const sendSmsServerFn = createServerFn({ method: "POST" })
           success: false,
           provider: "Fast2SMS",
           message: "Invalid phone number",
-          error: "Fast2SMS requires a 10-digit Indian phone number.",
+          error: `Fast2SMS requires a 10-digit Indian phone number. Received: ${phone}`,
         };
       }
 
@@ -182,7 +207,7 @@ export const sendSmsServerFn = createServerFn({ method: "POST" })
           };
         }
 
-        const errMsg = Array.isArray(resData.message)
+        const rawMsg = Array.isArray(resData.message)
           ? resData.message.join(", ")
           : typeof resData.message === "string"
             ? resData.message
@@ -193,9 +218,11 @@ export const sendSmsServerFn = createServerFn({ method: "POST" })
           status: response.status,
         });
 
-        const hint = errMsg.includes("100 INR")
-          ? "Fast2SMS requires a one-time ₹100 recharge to unlock API routes. Alternatively, use WhatsApp for free or a Twilio free trial."
-          : "SMS delivery was declined by Fast2SMS. Check provider account status.";
+        let hint = rawMsg;
+        if (rawMsg.includes("100 INR") || rawMsg.toLowerCase().includes("recharge")) {
+          hint =
+            "Fast2SMS requires a one-time ₹100 recharge to activate API routes (TRAI regulation). Alternatively, use WhatsApp (100% free) or Phone SMS.";
+        }
 
         return {
           success: false,
@@ -209,24 +236,33 @@ export const sendSmsServerFn = createServerFn({ method: "POST" })
           success: false,
           provider: "Fast2SMS",
           message: "SMS gateway error",
-          error: "Could not reach Fast2SMS right now. Try WhatsApp or retry later.",
+          error: "Could not reach Fast2SMS right now. Try WhatsApp or Phone SMS.",
         };
       }
     }
 
     // ─── 2. Twilio ─────────────────────────────────────────────────────────────
     if (provider === "twilio") {
-      const sid = (process.env["TWILIO_ACCOUNT_SID"] ?? "").trim();
-      const token = (process.env["TWILIO_AUTH_TOKEN"] ?? "").trim();
-      const fromNumber = (process.env["TWILIO_FROM_PHONE"] ?? "").trim();
+      const sid = (
+        data.twilioAccountSid?.trim() ||
+        getServerEnv("TWILIO_ACCOUNT_SID")
+      ).trim();
+      const token = (
+        data.twilioAuthToken?.trim() ||
+        getServerEnv("TWILIO_AUTH_TOKEN")
+      ).trim();
+      const fromNumber = (
+        data.twilioFromPhone?.trim() ||
+        getServerEnv("TWILIO_FROM_PHONE")
+      ).trim();
 
       if (!TWILIO_SID_RE.test(sid) || !token || !fromNumber) {
         return {
           success: false,
           provider: "Twilio",
-          message: "Twilio not configured",
+          message: "Twilio credentials incomplete",
           error:
-            "Set valid TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, and TWILIO_FROM_PHONE in server environment variables.",
+            "Please provide valid Twilio Account SID, Auth Token, and From Phone Number in SMS API Config.",
         };
       }
 
@@ -297,7 +333,11 @@ export const sendSmsServerFn = createServerFn({ method: "POST" })
     }
 
     // ─── 3. Textbelt ───────────────────────────────────────────────────────────
-    const key = (process.env["TEXTBELT_API_KEY"] ?? "textbelt").trim();
+    const key = (
+      data.apiKey?.trim() ||
+      getServerEnv("TEXTBELT_API_KEY") ||
+      "textbelt"
+    ).trim();
     const internationalPhone = phone.startsWith("+")
       ? `+${digits}`
       : digits.length === 10
@@ -318,6 +358,7 @@ export const sendSmsServerFn = createServerFn({ method: "POST" })
 
       const resData = (await response.json()) as {
         success?: boolean;
+        error?: string;
         quotaRemaining?: number;
       };
 
@@ -343,7 +384,8 @@ export const sendSmsServerFn = createServerFn({ method: "POST" })
         provider: "Textbelt",
         message: "Textbelt error",
         error:
-          "Textbelt could not deliver the message (free 'textbelt' key allows 1 test SMS/day).",
+          resData.error ||
+          "Textbelt could not deliver the message (free 'textbelt' key allows 1 test SMS/day). Consider using WhatsApp or Fast2SMS.",
       };
     } catch (err) {
       console.error("[sms] Textbelt request error:", err instanceof Error ? err.message : "unknown");

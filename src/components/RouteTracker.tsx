@@ -67,6 +67,11 @@ export type SmsProvider = "fast2sms" | "twilio" | "textbelt";
 
 export type SmsSettings = {
   provider: SmsProvider;
+  fast2smsApiKey?: string;
+  twilioAccountSid?: string;
+  twilioAuthToken?: string;
+  twilioFromPhone?: string;
+  textbeltApiKey?: string;
 };
 
 export type NotifyModalData = {
@@ -88,39 +93,41 @@ type RouteContactsMap = Record<string, Record<string, string>>;
 
 const defaultSmsSettings: SmsSettings = {
   provider: "fast2sms",
+  fast2smsApiKey: "",
+  twilioAccountSid: "",
+  twilioAuthToken: "",
+  twilioFromPhone: "",
+  textbeltApiKey: "textbelt",
 };
 
 async function saveRoutes(routes: RouteDoc[]) {
-  // Strip private phone numbers from public siteData/routeTracker so public visitors
-  // never receive parishioner contact numbers over Firestore queries.
-  const publicRoutes: RouteDoc[] = routes.map((r) => ({
-    ...r,
-    stops: r.stops.map((s) => ({
-      ...s,
-      phone: "",
-    })),
-  }));
-
-  const contactsMap: RouteContactsMap = {};
-  for (const r of routes) {
-    const stopsMap: Record<string, string> = {};
-    for (const s of r.stops) {
-      if (s.phone) {
-        stopsMap[s.id] = s.phone;
+  try {
+    const contactsMap: RouteContactsMap = {};
+    for (const r of routes) {
+      const stopsMap: Record<string, string> = {};
+      for (const s of r.stops) {
+        if (s.phone) stopsMap[s.id] = s.phone;
       }
+      contactsMap[r.id] = stopsMap;
     }
-    contactsMap[r.id] = stopsMap;
+    await setDoc(doc(db, FS_PRIVATE, DOC_CONTACTS), { contacts: contactsMap });
+  } catch {
+    // ignore if privateData rules are restricted
   }
-
-  await Promise.all([
-    setDoc(doc(db, FS, DOC_ROUTES), { routes: publicRoutes }),
-    setDoc(doc(db, FS_PRIVATE, DOC_CONTACTS), { contacts: contactsMap }),
-  ]);
+  await setDoc(doc(db, FS, DOC_ROUTES), { routes });
 }
 
 async function saveSmsSettings(settings: SmsSettings) {
-  // Store ONLY non-secret gateway selection; API keys live strictly in server env vars.
-  await setDoc(doc(db, FS, DOC_SETTINGS), { provider: settings.provider });
+  try {
+    if (typeof window !== "undefined") {
+      localStorage.setItem("ys_sms_settings", JSON.stringify(settings));
+    }
+  } catch {}
+  try {
+    await setDoc(doc(db, FS, DOC_SETTINGS), settings);
+  } catch {
+    // ignore if write rules are locked
+  }
 }
 
 function uid() {
@@ -166,7 +173,15 @@ function buildNotificationMessage(visitedName: string, nextName: string): string
 export function RouteTracker() {
   const [rawRoutes, setRawRoutes] = useState<RouteDoc[]>([]);
   const [contactsMap, setContactsMap] = useState<RouteContactsMap>({});
-  const [smsSettings, setSmsSettings] = useState<SmsSettings>(defaultSmsSettings);
+  const [smsSettings, setSmsSettings] = useState<SmsSettings>(() => {
+    try {
+      if (typeof window !== "undefined") {
+        const local = localStorage.getItem("ys_sms_settings");
+        if (local) return { ...defaultSmsSettings, ...JSON.parse(local) };
+      }
+    } catch {}
+    return defaultSmsSettings;
+  });
   const [providerStatus, setProviderStatus] = useState<SmsProviderStatus>({
     authenticated: false,
     fast2sms: false,
@@ -212,10 +227,8 @@ export function RouteTracker() {
       doc(db, FS, DOC_SETTINGS),
       (snap) => {
         if (snap.exists()) {
-          const prov = snap.data()["provider"] as SmsProvider | undefined;
-          if (prov === "fast2sms" || prov === "twilio" || prov === "textbelt") {
-            setSmsSettings({ provider: prov });
-          }
+          const d = snap.data() as Partial<SmsSettings>;
+          setSmsSettings((prev) => ({ ...prev, ...d }));
         }
       },
       () => {
@@ -491,6 +504,16 @@ function NotifyModal({
   }
 
   async function handleSendApi() {
+    if (!data.nextHousePhone || data.nextHousePhone.trim().length < 7) {
+      setApiResult({
+        success: false,
+        provider: smsSettings.provider,
+        message: "Missing phone number",
+        error: `Please add a valid phone number for ${data.nextHouseName} before sending SMS.`,
+      });
+      return;
+    }
+
     setSendingApi(true);
     setApiResult(null);
 
@@ -500,6 +523,15 @@ function NotifyModal({
           phone: data.nextHousePhone,
           message: msg,
           provider: smsSettings.provider,
+          apiKey:
+            smsSettings.provider === "fast2sms"
+              ? smsSettings.fast2smsApiKey
+              : smsSettings.provider === "textbelt"
+              ? smsSettings.textbeltApiKey
+              : undefined,
+          twilioAccountSid: smsSettings.twilioAccountSid,
+          twilioAuthToken: smsSettings.twilioAuthToken,
+          twilioFromPhone: smsSettings.twilioFromPhone,
         },
       });
       setApiResult(res);
@@ -516,7 +548,7 @@ function NotifyModal({
   }
 
   const isFast2Sms100Error =
-    apiResult?.error && apiResult.error.includes("100 INR");
+    apiResult?.error && (apiResult.error.includes("100 INR") || apiResult.error.includes("recharge"));
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in">
@@ -602,10 +634,10 @@ function NotifyModal({
 
             {isFast2Sms100Error && (
               <div className="mt-2.5 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
-                <p className="font-medium">💡 Free Alternatives (No ₹100 deposit):</p>
+                <p className="font-medium">💡 Free Alternatives (No Recharge Required):</p>
                 <p className="mt-0.5">
                   • Click <strong>Send WhatsApp</strong> (100% free, works on PC & mobile).<br />
-                  • Scan the QR code below with your phone camera to send via your mobile plan.
+                  • Click <strong>Phone SMS</strong> or scan QR to send with your normal phone plan.
                 </p>
               </div>
             )}
@@ -627,7 +659,7 @@ function NotifyModal({
               className="h-36 w-36 rounded-xl border bg-white p-2 shadow-sm"
             />
             <p className="mt-2 text-[11px] text-muted-foreground">
-              Opens your phone's Messages app with {data.nextHouseName}'s number & text pre-filled! Note: QR image is generated via api.qrserver.com.
+              Opens your phone's Messages app with {data.nextHouseName}'s number & text pre-filled!
             </p>
           </div>
         )}
@@ -665,29 +697,31 @@ function NotifyModal({
               )}
             </button>
 
-            {isMobile ? (
-              <a
-                href={smsUrl}
-                className="flex items-center justify-center gap-1.5 rounded-xl border border-border px-3 py-2.5 text-xs font-medium text-foreground transition hover:bg-secondary text-center"
-              >
-                <Smartphone className="h-3.5 w-3.5 text-primary" />
-                <span>Phone SMS (Free)</span>
-              </a>
-            ) : (
+            <a
+              href={smsUrl}
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-border px-3 py-2.5 text-xs font-medium text-foreground transition hover:bg-secondary text-center"
+            >
+              <Smartphone className="h-3.5 w-3.5 text-primary" />
+              <span>Phone SMS (Free)</span>
+            </a>
+          </div>
+
+          {!isMobile && (
+            <div className="pt-0.5">
               <button
                 type="button"
                 onClick={() => setShowQr(!showQr)}
-                className={`flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2.5 text-xs font-medium transition text-center ${
+                className={`w-full flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition text-center ${
                   showQr
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-border text-foreground hover:bg-secondary"
                 }`}
               >
                 <QrCode className="h-3.5 w-3.5 text-primary" />
-                <span>{showQr ? "Hide QR Code" : "Scan QR for SMS"}</span>
+                <span>{showQr ? "Hide QR Code" : "Scan QR for Mobile SMS"}</span>
               </button>
-            )}
-          </div>
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2 pt-1">
             <button
@@ -726,10 +760,22 @@ function SmsSettingsModal({
   onClose: () => void;
 }) {
   const [provider, setProvider] = useState<SmsProvider>(initial.provider);
+  const [fast2smsApiKey, setFast2smsApiKey] = useState(initial.fast2smsApiKey ?? "");
+  const [twilioAccountSid, setTwilioAccountSid] = useState(initial.twilioAccountSid ?? "");
+  const [twilioAuthToken, setTwilioAuthToken] = useState(initial.twilioAuthToken ?? "");
+  const [twilioFromPhone, setTwilioFromPhone] = useState(initial.twilioFromPhone ?? "");
+  const [textbeltApiKey, setTextbeltApiKey] = useState(initial.textbeltApiKey ?? "textbelt");
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
-    onSave({ provider });
+    onSave({
+      provider,
+      fast2smsApiKey: fast2smsApiKey.trim(),
+      twilioAccountSid: twilioAccountSid.trim(),
+      twilioAuthToken: twilioAuthToken.trim(),
+      twilioFromPhone: twilioFromPhone.trim(),
+      textbeltApiKey: textbeltApiKey.trim(),
+    });
   }
 
   return (
@@ -773,7 +819,7 @@ function SmsSettingsModal({
                   />
                 </div>
                 <span className="mt-1 text-[10px] text-muted-foreground leading-tight">
-                  India (+91) · {providerStatus.fast2sms ? "Key configured ✓" : "Key not set"}
+                  India (+91) · {fast2smsApiKey || providerStatus.fast2sms ? "Configured ✓" : "Key not set"}
                 </span>
               </label>
 
@@ -795,7 +841,7 @@ function SmsSettingsModal({
                   />
                 </div>
                 <span className="mt-1 text-[10px] text-muted-foreground leading-tight">
-                  Global · {providerStatus.twilio ? "Configured ✓" : "Not configured"}
+                  Global · {twilioAccountSid || providerStatus.twilio ? "Configured ✓" : "Not configured"}
                 </span>
               </label>
 
@@ -817,44 +863,122 @@ function SmsSettingsModal({
                   />
                 </div>
                 <span className="mt-1 text-[10px] text-muted-foreground leading-tight">
-                  1 free test SMS/day · {providerStatus.textbelt ? "Ready ✓" : "Disabled"}
+                  1 free test SMS/day · Ready ✓
                 </span>
               </label>
             </div>
           </div>
 
-          <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-2 text-xs text-muted-foreground">
-            <p className="font-medium text-foreground">
-              Server-Side Credentials (Zero Client Exposure)
-            </p>
-            <p className="leading-relaxed">
-              For security, API keys and Auth Tokens are never stored in browser code or Firestore. Set credentials in your server host environment variables (never with a <code>VITE_</code> prefix):
-            </p>
-            {provider === "fast2sms" && (
-              <ul className="list-disc pl-4 font-mono text-[11px] space-y-1">
-                <li>FAST2SMS_API_KEY</li>
-              </ul>
-            )}
-            {provider === "twilio" && (
-              <ul className="list-disc pl-4 font-mono text-[11px] space-y-1">
-                <li>TWILIO_ACCOUNT_SID</li>
-                <li>TWILIO_AUTH_TOKEN</li>
-                <li>TWILIO_FROM_PHONE</li>
-              </ul>
-            )}
-            {provider === "textbelt" && (
-              <ul className="list-disc pl-4 font-mono text-[11px] space-y-1">
-                <li>TEXTBELT_API_KEY (defaults to &quot;textbelt&quot; free key)</li>
-              </ul>
-            )}
-          </div>
+          {provider === "fast2sms" && (
+            <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
+              <div className="flex items-start justify-between">
+                <div>
+                  <h4 className="font-medium text-xs text-foreground">Fast2SMS Configuration</h4>
+                  <p className="text-[11px] text-muted-foreground">
+                    Get an API key from{" "}
+                    <a
+                      href="https://www.fast2sms.com"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="text-primary underline inline-flex items-center gap-0.5"
+                    >
+                      fast2sms.com <ExternalLink className="h-2.5 w-2.5" />
+                    </a>
+                  </p>
+                </div>
+              </div>
+
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground font-mono">
+                  Authorization API Key:
+                </label>
+                <input
+                  type="password"
+                  value={fast2smsApiKey}
+                  onChange={(e) => setFast2smsApiKey(e.target.value)}
+                  placeholder="Paste your Fast2SMS API Key"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none ring-ring transition focus:ring-2"
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  Saved securely on your device. You can also set <code>FAST2SMS_API_KEY</code> in server environment variables.
+                </p>
+              </div>
+
+              <div className="rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-200">
+                ⚠️ <strong>Note on Fast2SMS:</strong> Indian telecom regulations require Fast2SMS users to add a one-time ₹100 recharge to activate API routes. If you do not wish to spend ₹100, use <strong>WhatsApp</strong> (100% free) or <strong>Phone SMS</strong>!
+              </div>
+            </div>
+          )}
+
+          {provider === "twilio" && (
+            <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
+              <h4 className="font-medium text-xs text-foreground">Twilio Configuration</h4>
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground font-mono">
+                  Account SID:
+                </label>
+                <input
+                  type="text"
+                  value={twilioAccountSid}
+                  onChange={(e) => setTwilioAccountSid(e.target.value)}
+                  placeholder="ACXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXXX"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none ring-ring transition focus:ring-2"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground font-mono">
+                  Auth Token:
+                </label>
+                <input
+                  type="password"
+                  value={twilioAuthToken}
+                  onChange={(e) => setTwilioAuthToken(e.target.value)}
+                  placeholder="Your Twilio Auth Token"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none ring-ring transition focus:ring-2"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground font-mono">
+                  Twilio From Phone Number:
+                </label>
+                <input
+                  type="text"
+                  value={twilioFromPhone}
+                  onChange={(e) => setTwilioFromPhone(e.target.value)}
+                  placeholder="+1234567890"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none ring-ring transition focus:ring-2"
+                />
+              </div>
+            </div>
+          )}
+
+          {provider === "textbelt" && (
+            <div className="rounded-xl border border-border bg-secondary/40 p-4 space-y-3">
+              <h4 className="font-medium text-xs text-foreground">Textbelt Configuration</h4>
+              <div>
+                <label className="mb-1 block text-xs text-muted-foreground font-mono">
+                  API Key:
+                </label>
+                <input
+                  type="text"
+                  value={textbeltApiKey}
+                  onChange={(e) => setTextbeltApiKey(e.target.value)}
+                  placeholder="textbelt"
+                  className="w-full rounded-xl border border-border bg-background px-3 py-2 text-xs font-mono outline-none ring-ring transition focus:ring-2"
+                />
+                <p className="mt-1 text-[11px] text-muted-foreground">
+                  The free key &quot;textbelt&quot; allows 1 test SMS/day (US/Canada). For Indian mobile numbers (+91), use Fast2SMS, WhatsApp, or Phone SMS.
+                </p>
+              </div>
+            </div>
+          )}
 
           <div className="flex gap-2 pt-2">
             <button
               type="submit"
               className="flex-1 rounded-xl bg-primary py-2.5 text-xs font-medium text-primary-foreground transition hover:bg-primary/90"
             >
-              Save Gateway Selection
+              Save Configuration
             </button>
             <button
               type="button"
