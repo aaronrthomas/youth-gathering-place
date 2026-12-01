@@ -17,6 +17,7 @@ import {
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { site } from "@/data/site";
+import { LiveVanMap } from "@/components/LiveVanMap";
 import type { RouteDoc } from "@/components/RouteTracker";
 
 export const Route = createFileRoute("/tracker")({
@@ -38,6 +39,7 @@ const DOC_ROUTES = "routeTracker";
 function PublicTrackerPage() {
   const [routes, setRoutes] = useState<RouteDoc[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -50,6 +52,9 @@ function PublicTrackerPage() {
         const active = data.find((r) => r.stops.some((s) => !s.visited)) || data[0];
         if (active) setSelectedRouteId(active.id);
       }
+      setLoading(false);
+    }, () => {
+      setLoadError(true);
       setLoading(false);
     });
     return unsub;
@@ -81,6 +86,10 @@ function PublicTrackerPage() {
         (s.address && s.address.toLowerCase().includes(q))
     );
   }, [activeRoute, searchQuery]);
+
+  if (loadError) {
+    return <p role="alert" className="px-4 py-16 text-center">Could not load carol routes. Reload to try again.</p>;
+  }
 
   if (loading) {
     return (
@@ -137,7 +146,7 @@ function PublicTrackerPage() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-        {!activeRoute || activeRoute.stops.length === 0 ? (
+        {!activeRoute ? (
           <div className="rounded-3xl border border-dashed border-border p-12 text-center">
             <RouteIcon className="mx-auto mb-4 h-12 w-12 text-muted-foreground/30" />
             <h3 className="font-serif text-xl text-foreground">No Active Route</h3>
@@ -155,6 +164,7 @@ function PublicTrackerPage() {
           </div>
         ) : (
           <div className="space-y-8">
+            <LiveVanMap key={activeRoute.id} route={activeRoute} />
             {/* Live Status Summary Card */}
             <div className="rounded-3xl border border-border bg-card p-5 sm:p-8 shadow-sm">
               <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">

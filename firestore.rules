@@ -34,6 +34,21 @@ service cloud.firestore {
       allow read, write: if isAdmin();
     }
 
+    // Only the most recent GPS fix is stored per round.
+    match /vanLocations/{routeId} {
+      allow get: if true;
+      allow create, update: if isAdmin()
+        && request.resource.data.keys().hasOnly(['lat', 'lng', 'sessionId', 'updatedAt'])
+        && request.resource.data.lat is number
+        && request.resource.data.lat >= -90 && request.resource.data.lat <= 90
+        && request.resource.data.lng is number
+        && request.resource.data.lng >= -180 && request.resource.data.lng <= 180
+        && request.resource.data.sessionId is string
+        && request.resource.data.sessionId.size() == 36
+        && request.resource.data.updatedAt == request.time;
+      allow delete: if isAdmin();
+    }
+
     // Deny-by-default for everything else
     match /{document=**} {
       allow read, write: if false;
