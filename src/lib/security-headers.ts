@@ -8,8 +8,8 @@ const BASE_CSP_DIRECTIVES = [
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com",
   "font-src 'self' https://fonts.gstatic.com data:",
-  "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://firebasestorage.app https://*.supabase.co https://api.qrserver.com",
-  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.cloudfunctions.net https://*.supabase.co wss://*.supabase.co",
+  "img-src 'self' data: blob: https://firebasestorage.googleapis.com https://firebasestorage.app https://*.supabase.co https://api.qrserver.com https://tile.openstreetmap.org",
+  "connect-src 'self' https://*.googleapis.com https://*.firebaseio.com https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://*.cloudfunctions.net https://*.supabase.co wss://*.supabase.co https://routing.openstreetmap.de",
   "object-src 'none'",
   "base-uri 'self'",
   "frame-ancestors 'self' https://*.lovable.app https://*.lovableproject.com https://lovable.dev",
@@ -142,7 +142,7 @@ export function withSecurityHeaders(response: Response, request: Request): Respo
   headers.set("Referrer-Policy", "strict-origin-when-cross-origin");
   headers.set(
     "Permissions-Policy",
-    "geolocation=(), microphone=(), camera=(), payment=(), usb=(), bluetooth=()",
+    "geolocation=(self), microphone=(), camera=(), payment=(), usb=(), bluetooth=()",
   );
   headers.set("Cross-Origin-Opener-Policy", "same-origin-allow-popups");
   headers.set("Cross-Origin-Resource-Policy", "cross-origin");

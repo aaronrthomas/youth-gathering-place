@@ -34,7 +34,7 @@ import {
   Smartphone,
   QrCode,
 } from "lucide-react";
-import { doc, onSnapshot, setDoc } from "firebase/firestore";
+import { doc, onSnapshot, setDoc, writeBatch } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   getSmsProviderStatusServerFn,
@@ -42,6 +42,9 @@ import {
   type SendSmsResult,
   type SmsProviderStatus,
 } from "@/lib/sms";
+import { LiveVanMap } from "@/components/LiveVanMap";
+import { VanTrackingControls } from "@/components/VanTrackingControls";
+import { parseMapPoint, type MapPoint } from "@/lib/van-tracking";
 import { RouteInputSchema, StopInputSchema } from "@/lib/validation";
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -51,6 +54,7 @@ export type HouseStop = {
   name: string;        // house name / family name
   phone: string;       // kept private in privateData/routeContacts (empty on public doc)
   address?: string;    // optional short address / landmark
+  location?: MapPoint | null;
   visited: boolean;
   visitedAt?: string | undefined;  // ISO timestamp
 };
@@ -101,20 +105,23 @@ const defaultSmsSettings: SmsSettings = {
 };
 
 async function saveRoutes(routes: RouteDoc[]) {
-  try {
-    const contactsMap: RouteContactsMap = {};
-    for (const r of routes) {
-      const stopsMap: Record<string, string> = {};
-      for (const s of r.stops) {
-        if (s.phone) stopsMap[s.id] = s.phone;
-      }
-      contactsMap[r.id] = stopsMap;
-    }
-    await setDoc(doc(db, FS_PRIVATE, DOC_CONTACTS), { contacts: contactsMap });
-  } catch {
-    // ignore if privateData rules are restricted
-  }
-  await setDoc(doc(db, FS, DOC_ROUTES), { routes });
+  const contactsMap: RouteContactsMap = {};
+  const publicRoutes = routes.map((route) => {
+    const contacts: Record<string, string> = {};
+    contactsMap[route.id] = contacts;
+    return {
+      ...route,
+      stops: route.stops.map((stop) => {
+        if (stop.phone) contacts[stop.id] = stop.phone;
+        return { ...stop, phone: "" };
+      }),
+    };
+  });
+
+  const batch = writeBatch(db);
+  batch.set(doc(db, FS_PRIVATE, DOC_CONTACTS), { contacts: contactsMap });
+  batch.set(doc(db, FS, DOC_ROUTES), { routes: publicRoutes });
+  await batch.commit();
 }
 
 async function saveSmsSettings(settings: SmsSettings) {
@@ -172,6 +179,8 @@ function buildNotificationMessage(visitedName: string, nextName: string): string
 
 export function RouteTracker() {
   const [rawRoutes, setRawRoutes] = useState<RouteDoc[]>([]);
+  const [contactsReady, setContactsReady] = useState(false);
+  const [contactsError, setContactsError] = useState(false);
   const [contactsMap, setContactsMap] = useState<RouteContactsMap>({});
   const [smsSettings, setSmsSettings] = useState<SmsSettings>(() => {
     try {
@@ -217,9 +226,10 @@ export function RouteTracker() {
         if (snap.exists()) {
           setContactsMap((snap.data()["contacts"] as RouteContactsMap) ?? {});
         }
+        setContactsReady(true);
       },
       () => {
-        // Ignore read error if privateData rules haven't been deployed yet
+        setContactsError(true);
       },
     );
 
@@ -380,7 +390,11 @@ export function RouteTracker() {
   }
 
   // ── Render ──
-  if (loading) {
+  if (contactsError) {
+    return <p role="alert">Could not load route contacts. Check Firebase permissions and reload.</p>;
+  }
+
+  if (loading || !contactsReady) {
     return (
       <div className="flex items-center justify-center py-20 text-sm text-muted-foreground">
         <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Loading routes…
@@ -1240,21 +1254,22 @@ function RouteDetail({
   const done = route.stops.filter((s) => s.visited).length;
   const pct = total > 0 ? Math.round((done / total) * 100) : 0;
 
-  function addStop(name: string, phone: string, address: string) {
+  function addStop(name: string, phone: string, address: string, location: MapPoint | null) {
     const newStop: HouseStop = {
       id: uid(),
       name,
       phone,
       address,
+      location,
       visited: false,
     };
     onUpdateStops([...route.stops, newStop]);
     setAddingStop(false);
   }
 
-  function updateStop(id: string, name: string, phone: string, address: string) {
+  function updateStop(id: string, name: string, phone: string, address: string, location: MapPoint | null) {
     onUpdateStops(
-      route.stops.map((s) => (s.id === id ? { ...s, name, phone, address } : s))
+      route.stops.map((s) => (s.id === id ? { ...s, name, phone, address, location } : s))
     );
     setEditingStopId(null);
   }
@@ -1324,6 +1339,11 @@ function RouteDetail({
         </div>
       </div>
 
+      <VanTrackingControls key={route.id} routeId={route.id} />
+      <div className="mb-6">
+        <LiveVanMap key={route.id} route={route} />
+      </div>
+
       {/* Progress summary */}
       <div className="mb-6 rounded-2xl border border-border bg-card p-4 sm:p-5">
         <div className="mb-2 flex items-center justify-between text-sm font-medium">
@@ -1362,7 +1382,7 @@ function RouteDetail({
               <StopForm
                 key={stop.id}
                 initial={stop}
-                onSave={(name, phone, address) => updateStop(stop.id, name, phone, address)}
+                onSave={(...details) => updateStop(stop.id, ...details)}
                 onCancel={() => setEditingStopId(null)}
               />
             );
@@ -1520,7 +1540,7 @@ function RouteDetail({
         {/* Add stop form */}
         {addingStop && (
           <StopForm
-            onSave={(name, phone, address) => addStop(name, phone, address)}
+            onSave={addStop}
             onCancel={() => setAddingStop(false)}
           />
         )}
@@ -1559,12 +1579,15 @@ function StopForm({
   onCancel,
 }: {
   initial?: HouseStop;
-  onSave: (name: string, phone: string, address: string) => void;
+  onSave: (name: string, phone: string, address: string, location: MapPoint | null) => void;
   onCancel: () => void;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
   const [phone, setPhone] = useState(initial?.phone ?? "");
   const [address, setAddress] = useState(initial?.address ?? "");
+  const [coordinates, setCoordinates] = useState(
+    initial?.location ? `${initial.location.lat}, ${initial.location.lng}` : "",
+  );
   const [formError, setFormError] = useState<string | null>(null);
 
   function handleSubmit(e: React.FormEvent) {
@@ -1574,8 +1597,13 @@ function StopForm({
       setFormError(parsed.error.issues[0]?.message ?? "Invalid stop details");
       return;
     }
+    const location = parseMapPoint(coordinates);
+    if (coordinates.trim() && !location) {
+      setFormError("Enter valid latitude and longitude separated by a comma.");
+      return;
+    }
     setFormError(null);
-    onSave(parsed.data.name, parsed.data.phone, parsed.data.address);
+    onSave(parsed.data.name, parsed.data.phone, parsed.data.address, location ?? null);
   }
 
   return (
@@ -1630,6 +1658,13 @@ function StopForm({
           />
         </div>
       </div>
+      <label className="mt-3 block text-xs text-muted-foreground">
+        Public map pin (optional latitude, longitude)
+        <input type="text" value={coordinates} onChange={(e) => setCoordinates(e.target.value)}
+          placeholder="8.49, 76.94"
+          className="mt-1 w-full rounded-xl border border-border bg-background px-3 py-2 text-sm" />
+        <span className="mt-1 block">Only enter a pin if the household agrees to show it on the public map.</span>
+      </label>
       <div className="mt-3 flex gap-2">
         <button
           type="submit"
