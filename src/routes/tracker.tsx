@@ -17,6 +17,7 @@ import {
 import { doc, onSnapshot } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import { site } from "@/data/site";
+import { LiveVanMap } from "@/components/LiveVanMap";
 import type { RouteDoc } from "@/components/RouteTracker";
 
 export const Route = createFileRoute("/tracker")({
@@ -38,6 +39,7 @@ const DOC_ROUTES = "routeTracker";
 function PublicTrackerPage() {
   const [routes, setRoutes] = useState<RouteDoc[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [selectedRouteId, setSelectedRouteId] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
 
@@ -50,6 +52,9 @@ function PublicTrackerPage() {
         const active = data.find((r) => r.stops.some((s) => !s.visited)) || data[0];
         if (active) setSelectedRouteId(active.id);
       }
+      setLoading(false);
+    }, () => {
+      setLoadError(true);
       setLoading(false);
     });
     return unsub;
@@ -81,15 +86,6 @@ function PublicTrackerPage() {
         (s.address && s.address.toLowerCase().includes(q))
     );
   }, [activeRoute, searchQuery]);
-
-  if (loading) {
-    return (
-      <div className="flex min-h-[60vh] flex-col items-center justify-center gap-3 px-4 text-center">
-        <RefreshCw className="h-6 w-6 animate-spin text-primary" />
-        <p className="text-sm text-muted-foreground">Loading live route map…</p>
-      </div>
-    );
-  }
 
   return (
     <div className="min-h-screen bg-background pb-20">
@@ -137,25 +133,37 @@ function PublicTrackerPage() {
 
       {/* Main Content */}
       <main className="mx-auto max-w-5xl px-4 py-8 sm:px-6 sm:py-12">
-        {!activeRoute || activeRoute.stops.length === 0 ? (
-          <div className="rounded-3xl border border-dashed border-border p-12 text-center">
-            <RouteIcon className="mx-auto mb-4 h-12 w-12 text-muted-foreground/30" />
-            <h3 className="font-serif text-xl text-foreground">No Active Route</h3>
-            <p className="mt-1 text-sm text-muted-foreground">
-              There are currently no active routes published. Check back during carol rounds or church visitations!
+        <div className="space-y-8">
+          <LiveVanMap key={activeRoute?.id ?? "christmas-carol-van"} route={activeRoute} />
+
+          {loadError ? (
+            <p role="alert" className="rounded-2xl border border-border bg-card p-6 text-center text-sm text-muted-foreground">
+              Could not load house visit list. Reload to try again.
             </p>
-            <div className="mt-6">
-              <Link
-                to="/"
-                className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
-              >
-                Return to Home
-              </Link>
+          ) : loading ? (
+            <div className="flex flex-col items-center justify-center gap-2 rounded-2xl border border-border bg-card py-10 text-center">
+              <RefreshCw className="h-5 w-5 animate-spin text-primary" />
+              <p className="text-xs text-muted-foreground">Loading route stops…</p>
             </div>
-          </div>
-        ) : (
-          <div className="space-y-8">
-            {/* Live Status Summary Card */}
+          ) : !activeRoute ? (
+            <div className="rounded-3xl border border-dashed border-border p-10 text-center">
+              <RouteIcon className="mx-auto mb-3 h-10 w-10 text-muted-foreground/30" />
+              <h3 className="font-serif text-xl text-foreground">No House Visit List Published</h3>
+              <p className="mt-1 text-sm text-muted-foreground">
+                The live Christmas Carol van map above updates automatically whenever the van is on the road.
+              </p>
+              <div className="mt-5">
+                <Link
+                  to="/"
+                  className="inline-flex items-center gap-2 rounded-full bg-primary px-5 py-2.5 text-xs font-medium text-primary-foreground hover:bg-primary/90"
+                >
+                  Return to Home
+                </Link>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* Live Status Summary Card */}
             <div className="rounded-3xl border border-border bg-card p-5 sm:p-8 shadow-sm">
               <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
                 <div>
@@ -355,8 +363,9 @@ function PublicTrackerPage() {
                 Personal contact numbers are kept private for family safety. Only the visiting team can access telephone alerts through the admin portal.
               </span>
             </div>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </main>
     </div>
   );
