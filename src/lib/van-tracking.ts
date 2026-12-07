@@ -1,5 +1,6 @@
 import { doc, type Timestamp } from "firebase/firestore";
 import { db } from "@/lib/firebase";
+import { supabase } from "@/lib/supabase";
 
 export type MapPoint = { lat: number; lng: number };
 export type VanLocation = MapPoint & {
@@ -7,8 +8,18 @@ export type VanLocation = MapPoint & {
   updatedAt: Timestamp;
 };
 
+export type VanLocationRow = {
+  van_id: string;
+  latitude: number;
+  longitude: number;
+  accuracy: number | null;
+  speed: number | null;
+  updated_at: string;
+};
+
+export const CAROL_VAN_ID = "christmas-carol-van";
 export const VAN_UPDATE_MS = 10_000;
-export const VAN_STALE_MS = 45_000;
+export const VAN_STALE_MS = 60_000;
 
 export function vanLocationRef(routeId: string) {
   return doc(db, "vanLocations", routeId);
@@ -22,6 +33,38 @@ export function isMapPoint(point?: MapPoint | null): point is MapPoint {
     Math.abs(point.lat) <= 90 &&
     Math.abs(point.lng) <= 180
   );
+}
+
+export function isValidVanLocation(row?: Partial<VanLocationRow> | null): row is VanLocationRow {
+  if (!row) return false;
+  const { latitude, longitude, updated_at } = row;
+  if (
+    typeof latitude !== "number" ||
+    typeof longitude !== "number" ||
+    !Number.isFinite(latitude) ||
+    !Number.isFinite(longitude) ||
+    Math.abs(latitude) > 90 ||
+    Math.abs(longitude) > 180 ||
+    (latitude === 0 && longitude === 0)
+  ) {
+    return false;
+  }
+  const parsedTime = typeof updated_at === "string" ? Date.parse(updated_at) : NaN;
+  return Number.isFinite(parsedTime);
+}
+
+export async function fetchLatestVanLocation(vanId: string = CAROL_VAN_ID) {
+  const { data, error } = await supabase
+    .from("van_locations")
+    .select("van_id, latitude, longitude, accuracy, speed, updated_at")
+    .eq("van_id", vanId)
+    .maybeSingle();
+
+  if (error) {
+    throw error;
+  }
+
+  return isValidVanLocation(data) ? data : null;
 }
 
 export function parseMapPoint(value: string): MapPoint | undefined {

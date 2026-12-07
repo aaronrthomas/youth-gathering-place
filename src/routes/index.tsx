@@ -86,14 +86,12 @@ function Home() {
             >
               See what's coming up
             </Link>
-            {liveRoute && (
-              <Link
-                to="/tracker"
-                className="inline-flex items-center justify-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-6 py-3 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
-              >
-                <RouteIcon className="h-4 w-4" /> Live Route Map
-              </Link>
-            )}
+            <Link
+              to="/tracker"
+              className="inline-flex items-center justify-center gap-2 rounded-full border border-primary/40 bg-primary/10 px-6 py-3 text-sm font-medium text-primary transition-colors hover:bg-primary/20"
+            >
+              <RouteIcon className="h-4 w-4" /> Live Carol Van Map
+            </Link>
           </div>
         </div>
       </section>
