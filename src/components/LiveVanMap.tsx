@@ -4,6 +4,7 @@ import {
   ArrowUpRight,
   Clock,
   Compass,
+  ExternalLink,
   Gauge,
   LocateFixed,
   MapPin,
@@ -422,6 +423,10 @@ export function LiveVanMap({ route = null }: { route?: RouteDoc | null }) {
 
   const vanPoint: MapPoint | null =
     isLive && vanRow ? { lat: vanRow.latitude, lng: vanRow.longitude } : null;
+  const googleMapsVanUrl =
+    isLive && vanRow
+      ? `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${vanRow.latitude},${vanRow.longitude}`)}`
+      : null;
 
   const stops = route?.stops ?? [];
   const next = stops.find((stop) => !stop.visited);
@@ -478,51 +483,64 @@ export function LiveVanMap({ route = null }: { route?: RouteDoc | null }) {
           </h2>
         </div>
 
-        {/* Status Pill */}
-        {connection === "loading" && !hasStarted ? (
-          <span
-            role="status"
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3.5 py-1.5 text-xs font-semibold text-muted-foreground"
-          >
-            <RefreshCw className="h-3.5 w-3.5 animate-spin" />
-            Connecting
-          </span>
-        ) : connection === "error" ? (
-          <span
-            role="status"
-            className="inline-flex items-center gap-2 rounded-full border border-destructive/30 bg-destructive/10 px-3.5 py-1.5 text-xs font-semibold text-destructive"
-          >
-            <WifiOff className="h-3.5 w-3.5" />
-            Connection Issue
-          </span>
-        ) : isLive ? (
-          <span
-            role="status"
-            className="inline-flex items-center gap-2 rounded-full border border-emerald-600/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
-          >
-            <span className="relative flex h-2 w-2">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
-              <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
+        {/* Status Pill & Google Maps Action */}
+        <div className="flex flex-wrap items-center gap-2.5">
+          {googleMapsVanUrl && (
+            <a
+              href={googleMapsVanUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-full bg-primary px-3.5 py-1.5 text-xs font-semibold text-primary-foreground shadow-sm transition hover:bg-primary/90"
+            >
+              Track Van in Google Maps
+              <ExternalLink className="h-3.5 w-3.5" />
+            </a>
+          )}
+          {connection === "loading" && !hasStarted ? (
+            <span
+              role="status"
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3.5 py-1.5 text-xs font-semibold text-muted-foreground"
+            >
+              <RefreshCw className="h-3.5 w-3.5 animate-spin" />
+              Connecting
             </span>
-            Live Tracking Active
-          </span>
-        ) : isTemporarilyUnavailable ? (
-          <span
-            role="status"
-            className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/10 px-3.5 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300"
-          >
-            <AlertTriangle className="h-3.5 w-3.5" />
-            Offline / Unavailable
-          </span>
-        ) : (
-          <span
-            role="status"
-            className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3.5 py-1.5 text-xs font-semibold text-muted-foreground"
-          >
-            <Radio className="h-3.5 w-3.5" />
-            Standby
-          </span>
-        )}
+          ) : connection === "error" ? (
+            <span
+              role="status"
+              className="inline-flex items-center gap-2 rounded-full border border-destructive/30 bg-destructive/10 px-3.5 py-1.5 text-xs font-semibold text-destructive"
+            >
+              <WifiOff className="h-3.5 w-3.5" />
+              Connection Issue
+            </span>
+          ) : isLive ? (
+            <span
+              role="status"
+              className="inline-flex items-center gap-2 rounded-full border border-emerald-600/30 bg-emerald-500/10 px-3.5 py-1.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300"
+            >
+              <span className="relative flex h-2 w-2">
+                <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-500 opacity-75" />
+                <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-600" />
+              </span>
+              Live Tracking Active
+            </span>
+          ) : isTemporarilyUnavailable ? (
+            <span
+              role="status"
+              className="inline-flex items-center gap-2 rounded-full border border-amber-500/40 bg-amber-500/10 px-3.5 py-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300"
+            >
+              <AlertTriangle className="h-3.5 w-3.5" />
+              Offline / Unavailable
+            </span>
+          ) : (
+            <span
+              role="status"
+              className="inline-flex items-center gap-2 rounded-full border border-border bg-secondary px-3.5 py-1.5 text-xs font-semibold text-muted-foreground"
+            >
+              <Radio className="h-3.5 w-3.5" />
+              Standby
+            </span>
+          )}
+        </div>
       </div>
 
       {/* Prominent Status Banner when not live */}
