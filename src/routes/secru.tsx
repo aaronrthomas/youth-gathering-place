@@ -35,8 +35,6 @@ import {
   ChevronUp,
   AlertCircle,
 } from "lucide-react";
-import { FirestoreAdminGate } from "@/components/FirestoreAdminGate";
-import { getAuth, signOut } from "firebase/auth";
 import { RouteTracker } from "@/components/RouteTracker";
 import {
   adminStorage,
@@ -218,7 +216,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
 
   async function handleLogout() {
     try {
-      await Promise.all([logoutAdminServerFn(), signOut(getAuth())]);
+      await logoutAdminServerFn();
     } finally {
       onLogout();
     }
@@ -311,7 +309,7 @@ function Dashboard({ onLogout }: { onLogout: () => void }) {
           />
         )}
         {tab === "routes" && (
-          <FirestoreAdminGate><RouteTracker /></FirestoreAdminGate>
+          <RouteTracker />
         )}
       </div>
     </div>

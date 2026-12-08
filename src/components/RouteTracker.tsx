@@ -43,7 +43,6 @@ import {
   type SmsProviderStatus,
 } from "@/lib/sms";
 import { LiveVanMap } from "@/components/LiveVanMap";
-import { VanTrackingControls } from "@/components/VanTrackingControls";
 import { parseMapPoint, type MapPoint } from "@/lib/van-tracking";
 import { RouteInputSchema, StopInputSchema } from "@/lib/validation";
 
@@ -1339,7 +1338,6 @@ function RouteDetail({
         </div>
       </div>
 
-      <VanTrackingControls key={route.id} routeId={route.id} />
       <div className="mb-6">
         <LiveVanMap key={route.id} route={route} />
       </div>
