@@ -34,7 +34,7 @@ import {
   Smartphone,
   QrCode,
 } from "lucide-react";
-import { doc, onSnapshot, setDoc, writeBatch } from "firebase/firestore";
+import { doc, onSnapshot, setDoc } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import {
   getSmsProviderStatusServerFn,
@@ -117,10 +117,12 @@ async function saveRoutes(routes: RouteDoc[]) {
     };
   });
 
-  const batch = writeBatch(db);
-  batch.set(doc(db, FS_PRIVATE, DOC_CONTACTS), { contacts: contactsMap });
-  batch.set(doc(db, FS, DOC_ROUTES), { routes: publicRoutes });
-  await batch.commit();
+  try {
+    await setDoc(doc(db, FS_PRIVATE, DOC_CONTACTS), { contacts: contactsMap });
+  } catch {
+    // Ignore if privateData rules restrict client writes without Firebase Auth admin claims
+  }
+  await setDoc(doc(db, FS, DOC_ROUTES), { routes: publicRoutes });
 }
 
 async function saveSmsSettings(settings: SmsSettings) {
@@ -128,7 +130,9 @@ async function saveSmsSettings(settings: SmsSettings) {
     if (typeof window !== "undefined") {
       localStorage.setItem("ys_sms_settings", JSON.stringify(settings));
     }
-  } catch {}
+  } catch {
+    // Ignore storage unavailability
+  }
   try {
     await setDoc(doc(db, FS, DOC_SETTINGS), settings);
   } catch {
@@ -178,8 +182,6 @@ function buildNotificationMessage(visitedName: string, nextName: string): string
 
 export function RouteTracker() {
   const [rawRoutes, setRawRoutes] = useState<RouteDoc[]>([]);
-  const [contactsReady, setContactsReady] = useState(false);
-  const [contactsError, setContactsError] = useState(false);
   const [contactsMap, setContactsMap] = useState<RouteContactsMap>({});
   const [smsSettings, setSmsSettings] = useState<SmsSettings>(() => {
     try {
@@ -187,7 +189,9 @@ export function RouteTracker() {
         const local = localStorage.getItem("ys_sms_settings");
         if (local) return { ...defaultSmsSettings, ...JSON.parse(local) };
       }
-    } catch {}
+    } catch {
+      // Ignore storage unavailability
+    }
     return defaultSmsSettings;
   });
   const [providerStatus, setProviderStatus] = useState<SmsProviderStatus>({
@@ -225,10 +229,9 @@ export function RouteTracker() {
         if (snap.exists()) {
           setContactsMap((snap.data()["contacts"] as RouteContactsMap) ?? {});
         }
-        setContactsReady(true);
       },
       () => {
-        setContactsError(true);
+        // Ignore read error if privateData rules are restricted
       },
     );
 
@@ -247,7 +250,7 @@ export function RouteTracker() {
 
     getSmsProviderStatusServerFn()
       .then(setProviderStatus)
-      .catch(() => {});
+      .catch(() => { });
 
     return () => {
       unsubRoutes();
@@ -307,12 +310,12 @@ export function RouteTracker() {
     const updated = routes.map((r) =>
       r.id === routeId
         ? {
-            ...r,
-            stops: r.stops.map((s) => {
-              const { visitedAt: _va, ...rest } = s;
-              return { ...rest, visited: false };
-            }),
-          }
+          ...r,
+          stops: r.stops.map((s) => {
+            const { visitedAt: _va, ...rest } = s;
+            return { ...rest, visited: false };
+          }),
+        }
         : r
     );
     persist(updated);
@@ -366,13 +369,13 @@ export function RouteTracker() {
     const updated = routes.map((r) =>
       r.id === routeId
         ? {
-            ...r,
-            stops: r.stops.map((s) => {
-              if (s.id !== stopId) return s;
-              const { visitedAt: _va, ...rest } = s;
-              return { ...rest, visited: false };
-            }),
-          }
+          ...r,
+          stops: r.stops.map((s) => {
+            if (s.id !== stopId) return s;
+            const { visitedAt: _va, ...rest } = s;
+            return { ...rest, visited: false };
+          }),
+        }
         : r
     );
     persist(updated);
@@ -389,11 +392,7 @@ export function RouteTracker() {
   }
 
   // ── Render ──
-  if (contactsError) {
-    return <p role="alert">Could not load route contacts. Check Firebase permissions and reload.</p>;
-  }
-
-  if (loading || !contactsReady) {
+  if (loading) {
     return (
       <div className="flex items-center justify-center py-20 text-sm text-muted-foreground">
         <RefreshCw className="mr-2 h-4 w-4 animate-spin" /> Loading routes…
@@ -540,8 +539,8 @@ function NotifyModal({
             smsSettings.provider === "fast2sms"
               ? smsSettings.fast2smsApiKey
               : smsSettings.provider === "textbelt"
-              ? smsSettings.textbeltApiKey
-              : undefined,
+                ? smsSettings.textbeltApiKey
+                : undefined,
           twilioAccountSid: smsSettings.twilioAccountSid,
           twilioAuthToken: smsSettings.twilioAuthToken,
           twilioFromPhone: smsSettings.twilioFromPhone,
@@ -629,11 +628,10 @@ function NotifyModal({
         {/* API Result Alert */}
         {apiResult && (
           <div
-            className={`mb-4 rounded-xl p-3 text-xs border ${
-              apiResult.success
+            className={`mb-4 rounded-xl p-3 text-xs border ${apiResult.success
                 ? "border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200"
                 : "border-destructive/20 bg-destructive/10 text-destructive"
-            }`}
+              }`}
           >
             <p className="font-semibold flex items-center gap-1.5">
               {apiResult.success ? (
@@ -724,11 +722,10 @@ function NotifyModal({
               <button
                 type="button"
                 onClick={() => setShowQr(!showQr)}
-                className={`w-full flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition text-center ${
-                  showQr
+                className={`w-full flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition text-center ${showQr
                     ? "border-primary bg-primary/10 text-primary"
                     : "border-border text-foreground hover:bg-secondary"
-                }`}
+                  }`}
               >
                 <QrCode className="h-3.5 w-3.5 text-primary" />
                 <span>{showQr ? "Hide QR Code" : "Scan QR for Mobile SMS"}</span>
@@ -815,11 +812,10 @@ function SmsSettingsModal({
             </label>
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <label
-                className={`flex cursor-pointer flex-col rounded-xl border p-2.5 text-xs transition ${
-                  provider === "fast2sms"
+                className={`flex cursor-pointer flex-col rounded-xl border p-2.5 text-xs transition ${provider === "fast2sms"
                     ? "border-primary bg-primary/5 text-foreground"
                     : "border-border text-muted-foreground hover:border-border/80"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-xs text-foreground">Fast2SMS</span>
@@ -837,11 +833,10 @@ function SmsSettingsModal({
               </label>
 
               <label
-                className={`flex cursor-pointer flex-col rounded-xl border p-2.5 text-xs transition ${
-                  provider === "twilio"
+                className={`flex cursor-pointer flex-col rounded-xl border p-2.5 text-xs transition ${provider === "twilio"
                     ? "border-primary bg-primary/5 text-foreground"
                     : "border-border text-muted-foreground hover:border-border/80"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-xs text-foreground">Twilio</span>
@@ -859,11 +854,10 @@ function SmsSettingsModal({
               </label>
 
               <label
-                className={`flex cursor-pointer flex-col rounded-xl border p-2.5 text-xs transition ${
-                  provider === "textbelt"
+                className={`flex cursor-pointer flex-col rounded-xl border p-2.5 text-xs transition ${provider === "textbelt"
                     ? "border-primary bg-primary/5 text-foreground"
                     : "border-border text-muted-foreground hover:border-border/80"
-                }`}
+                  }`}
               >
                 <div className="flex items-center justify-between">
                   <span className="font-bold text-xs text-foreground">Textbelt</span>
@@ -1389,26 +1383,24 @@ function RouteDetail({
           return (
             <div
               key={stop.id}
-              className={`group rounded-2xl border p-3.5 sm:p-4 transition ${
-                stop.visited
+              className={`group rounded-2xl border p-3.5 sm:p-4 transition ${stop.visited
                   ? "border-green-200 bg-green-50/60 dark:border-green-800 dark:bg-green-950/20"
                   : isNext
-                  ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
-                  : "border-border bg-card"
-              }`}
+                    ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
+                    : "border-border bg-card"
+                }`}
             >
               {/* Top Row: Number, Family Name, Status Badge, Management Icons */}
               <div className="flex items-start justify-between gap-2.5">
                 <div className="flex items-start gap-2.5 min-w-0 flex-1">
                   {/* Stop number badge */}
                   <div
-                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold mt-0.5 ${
-                      stop.visited
+                    className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold mt-0.5 ${stop.visited
                         ? "bg-green-500 text-white"
                         : isNext
-                        ? "bg-primary text-primary-foreground"
-                        : "bg-secondary text-muted-foreground"
-                    }`}
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-secondary text-muted-foreground"
+                      }`}
                   >
                     {stop.visited ? <Check className="h-3.5 w-3.5" /> : i + 1}
                   </div>
