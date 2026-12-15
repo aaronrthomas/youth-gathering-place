@@ -7,24 +7,19 @@ import heroImage from "@/assets/hero-church.jpg";
 import { site, execom, formatEventDate } from "@/data/site";
 import { useAdminData } from "@/hooks/useAdminData";
 import type { RouteDoc } from "@/components/RouteTracker";
+import { buildHomeFaqJsonLd, buildSeoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/")({
-  head: () => ({
-    meta: [
-      { title: "St. Thomas Mar Thoma Youths Union, Pattor" },
-      {
-        name: "description",
-        content:
-          "The Christian youth fellowship of St. Thomas Mar Thoma Church, Pattor — Sunday worship, weekly meetings, events and how to join us.",
-      },
-      { property: "og:title", content: "St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor" },
-      {
-        property: "og:description",
-        content:
-          "Sunday worship, weekly meetings and events of the youth fellowship at Pattor.",
-      },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: "St. Thomas Mar Thoma Youths Union, Pattor | Yuvajana Sakhyam",
+      description:
+        "Official website of St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattor, Kerala — Sunday 8:30 AM Holy Communion, 11:00 AM youth meetings, events, executive committee, and live carol van tracker.",
+      path: "/",
+      keywords:
+        "St. Thomas Mar Thoma Church Pattor youth, Sunday service Pattor, Yuvajana Sakhyam Pattor, Kerala Mar Thoma Youth",
+      jsonLd: buildHomeFaqJsonLd(),
+    }),
   component: Home,
 });
 

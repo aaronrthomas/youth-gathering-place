@@ -3,18 +3,22 @@ import { useState, useEffect, useCallback } from "react";
 import { X, ChevronLeft, ChevronRight, Images } from "lucide-react";
 import { useAdminData, type GalleryImage } from "@/hooks/useAdminData";
 import { isSafeImageUrl } from "@/lib/validation";
+import { buildBreadcrumbJsonLd, buildSeoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/gallery")({
-  head: () => ({
-    meta: [
-      { title: "Gallery � Yuvajana Sakhyam, Pattor" },
-      {
-        name: "description",
-        content:
-          "Photos from events, camps and gatherings of St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor.",
-      },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: "Gallery — St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor",
+      description:
+        "Photos from youth camps, charity drives, blood donation camps, and fellowship gatherings of St. Thomas Mar Thoma Youths Union, Pattor.",
+      path: "/gallery",
+      keywords:
+        "Yuvajana Sakhyam Pattor Photos, Mar Thoma Youth Gallery, Pattor Church Youth Camp",
+      jsonLd: buildBreadcrumbJsonLd([
+        { name: "Home", path: "/" },
+        { name: "Gallery", path: "/gallery" },
+      ]),
+    }),
   component: GalleryPage,
 });
 
@@ -235,7 +239,7 @@ function EmptyState() {
       <div>
         <p className="font-serif text-xl text-foreground">No photos yet</p>
         <p className="mt-2 text-sm text-muted-foreground">
-          Check back soon � our gallery will be updated with photos from our
+          Check back soon — our gallery will be updated with photos from our
           events and gatherings.
         </p>
       </div>

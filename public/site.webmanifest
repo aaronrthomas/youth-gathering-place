@@ -1,0 +1,16 @@
+{
+  "name": "St. Thomas Mar Thoma Youths Union, Pattor",
+  "short_name": "STMYU Pattor",
+  "description": "Christian youth fellowship (Yuvajana Sakhyam) of St. Thomas Mar Thoma Church, Pattor — Sunday worship, weekly meetings, events, gallery, and live carol van tracker.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#fbf7f0",
+  "theme_color": "#6b1d24",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml"
+    }
+  ]
+}

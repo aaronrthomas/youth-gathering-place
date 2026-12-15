@@ -45,6 +45,58 @@ function isH3SwallowedErrorBody(body: string): boolean {
   }
 }
 
+const SITEMAP_ROUTES = [
+  { path: "/", changefreq: "daily", priority: "1.0" },
+  { path: "/tracker", changefreq: "hourly", priority: "0.95" },
+  { path: "/events", changefreq: "weekly", priority: "0.9" },
+  { path: "/execom", changefreq: "monthly", priority: "0.8" },
+  { path: "/gallery", changefreq: "weekly", priority: "0.8" },
+  { path: "/contact", changefreq: "monthly", priority: "0.8" },
+] as const;
+
+function resolveRequestOrigin(request: Request): string {
+  const configured = (
+    (typeof process !== "undefined" ? process.env["VITE_SITE_URL"] || process.env["SITE_URL"] : "") ||
+    ""
+  ).trim();
+  if (configured && /^https?:\/\//i.test(configured)) {
+    return configured.replace(/\/+$/, "");
+  }
+  const url = new URL(request.url);
+  const host = request.headers.get("x-forwarded-host") ?? url.host;
+  const proto =
+    request.headers.get("x-forwarded-proto") ??
+    (host.startsWith("localhost") || host.startsWith("127.0.0.1") ? "http" : "https");
+  return `${proto}://${host}`;
+}
+
+function escapeXml(str: string): string {
+  return str
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&apos;");
+}
+
+function buildSitemapResponse(request: Request): Response {
+  const origin = resolveRequestOrigin(request);
+  const lastmod = new Date().toISOString().split("T")[0];
+  const entries = SITEMAP_ROUTES.map(
+    (route) =>
+      `  <url>\n    <loc>${escapeXml(`${origin}${route.path}`)}</loc>\n    <lastmod>${lastmod}</lastmod>\n    <changefreq>${route.changefreq}</changefreq>\n    <priority>${route.priority}</priority>\n  </url>`,
+  ).join("\n");
+
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${entries}\n</urlset>\n`;
+  return new Response(xml, {
+    status: 200,
+    headers: {
+      "content-type": "application/xml; charset=utf-8",
+      "cache-control": "public, max-age=3600",
+    },
+  });
+}
+
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     if (env && typeof env === "object") {
@@ -65,6 +117,11 @@ export default {
     const earlyResponse = enforceHttpsAndCors(request);
     if (earlyResponse) {
       return withSecurityHeaders(earlyResponse, request);
+    }
+
+    const reqPath = new URL(request.url).pathname;
+    if (reqPath === "/sitemap.xml" && (request.method === "GET" || request.method === "HEAD")) {
+      return withSecurityHeaders(buildSitemapResponse(request), request);
     }
 
     try {

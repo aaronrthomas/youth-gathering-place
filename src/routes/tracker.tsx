@@ -19,17 +19,33 @@ import { db } from "@/lib/firebase";
 import { site } from "@/data/site";
 import { LiveVanMap } from "@/components/LiveVanMap";
 import type { RouteDoc } from "@/components/RouteTracker";
+import { buildBreadcrumbJsonLd, buildSeoHead, resolveSiteUrl } from "@/lib/seo";
 
 export const Route = createFileRoute("/tracker")({
-  head: () => ({
-    meta: [
-      { title: `Live Route Tracker — ${site.name}, ${site.place}` },
-      {
-        name: "description",
-        content: `Live visitation and carol route map for ${site.name}, ${site.place}. Track completed house visits and see upcoming homes in real time.`,
-      },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: `Live Carol Van & Route Tracker — ${site.name}, ${site.place}`,
+      description: `Track the St. Thomas Mar Thoma Church, ${site.place} Christmas Carol van live on an interactive map, view visited homes, and see which stop is next in real time.`,
+      path: "/tracker",
+      keywords:
+        "Live Carol Van Tracker Pattor, Christmas Carol Van GPS Pattor, St. Thomas Mar Thoma Carol Route",
+      jsonLd: [
+        buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Live Carol Van & Route Tracker", path: "/tracker" },
+        ]),
+        {
+          "@context": "https://schema.org",
+          "@type": "WebApplication",
+          name: `Live Carol Van & Route Tracker — ${site.name}, ${site.place}`,
+          applicationCategory: "NavigationApplication",
+          operatingSystem: "All",
+          url: resolveSiteUrl("/tracker"),
+          description:
+            "Real-time Christmas Carol van GPS tracking and parish house visitation progress map for St. Thomas Mar Thoma Church, Pattor.",
+        },
+      ],
+    }),
   component: PublicTrackerPage,
 });
 

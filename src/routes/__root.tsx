@@ -17,6 +17,7 @@ import { SiteHeader } from "@/components/SiteHeader";
 import { SiteFooter } from "@/components/SiteFooter";
 import { LoadingScreen } from "@/components/LoadingScreen";
 import { PageTransition } from "@/components/PageTransition";
+import { buildOrganizationJsonLd } from "@/lib/seo";
 
 
 function NotFoundComponent() {
@@ -87,11 +88,16 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
-      { title: "St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor" },
+      { title: "St. Thomas Mar Thoma Youths Union, Pattor" },
       {
         name: "description",
-        content: "Christian youth fellowship of St. Thomas Mar Thoma Church, Pattor.",
+        content:
+          "Official website of St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattor, Kerala — Sunday worship, weekly fellowship meetings, events, gallery, and live Christmas carol van tracker.",
       },
+      { name: "author", content: "St. Thomas Mar Thoma Youths Union, Pattor" },
+      { name: "theme-color", content: "#6b1d24" },
+      { property: "og:site_name", content: "St. Thomas Mar Thoma Youths Union, Pattor" },
+      { property: "og:locale", content: "en_IN" },
       { property: "og:type", content: "website" },
       { name: "twitter:card", content: "summary_large_image" },
     ],
@@ -106,7 +112,15 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         rel: "stylesheet",
         href: "https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500;600&family=Karla:wght@400;500;600&display=swap",
       },
-      { rel: "icon", href: "/favicon.ico", type: "image/x-icon" },
+      { rel: "icon", href: "/favicon.svg", type: "image/svg+xml" },
+      { rel: "manifest", href: "/site.webmanifest" },
+      { rel: "alternate", type: "text/plain", href: "/llms.txt", title: "AI Summary" },
+    ],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify(buildOrganizationJsonLd()),
+      },
     ],
   }),
 

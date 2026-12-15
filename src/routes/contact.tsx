@@ -3,23 +3,44 @@ import { useState, type FormEvent } from "react";
 import { MapPin, Phone, Mail, Instagram, MessageCircle, AlertCircle } from "lucide-react";
 import { site, weeklyRhythm } from "@/data/site";
 import { ContactFormSchema, isSafeExternalHttpUrl } from "@/lib/validation";
+import { buildBreadcrumbJsonLd, buildSeoHead, resolveSiteUrl } from "@/lib/seo";
 
 export const Route = createFileRoute("/contact")({
-  head: () => ({
-    meta: [
-      { title: "Contact & Join Us — Yuvajana Sakhyam, Pattor" },
-      {
-        name: "description",
-        content:
-          "Reach the St. Thomas Mar Thoma Yuvajana Sakhyam at Pattor — church address, service timings and a message form for new members.",
-      },
-      { property: "og:title", content: "Contact & Join Us — Yuvajana Sakhyam, Pattor" },
-      {
-        property: "og:description",
-        content: "Get in touch with the youth fellowship at Pattor or come along on Sunday.",
-      },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: "Contact & Join Us — St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor",
+      description:
+        "Visit or contact St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattor, Kerala (PIN 695024) — Sunday worship timings, phone, WhatsApp, Instagram, and new member inquiry.",
+      path: "/contact",
+      keywords:
+        "St. Thomas Mar Thoma Church Pattor Address, Join Yuvajana Sakhyam Pattor, Pattor Youth Fellowship Contact",
+      jsonLd: [
+        buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Contact & Join Us", path: "/contact" },
+        ]),
+        {
+          "@context": "https://schema.org",
+          "@type": "ContactPage",
+          name: `Contact & Join Us — ${site.name}, ${site.place}`,
+          url: resolveSiteUrl("/contact"),
+          mainEntity: {
+            "@type": "Church",
+            name: `St. Thomas Mar Thoma Church, ${site.place}`,
+            telephone: site.phone,
+            email: site.email,
+            address: {
+              "@type": "PostalAddress",
+              streetAddress: "St. Thomas Mar Thoma Church, Pattor",
+              addressLocality: "Pattor",
+              addressRegion: "Kerala",
+              postalCode: "695024",
+              addressCountry: "IN",
+            },
+          },
+        },
+      ],
+    }),
   component: ContactPage,
 });
 

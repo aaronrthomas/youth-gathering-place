@@ -1,22 +1,24 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { execom } from "@/data/site";
+import { buildBreadcrumbJsonLd, buildExecomJsonLd, buildSeoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/execom")({
-  head: () => ({
-    meta: [
-      { title: "Executive Committee — Yuvajana Sakhyam, Pattor" },
-      {
-        name: "description",
-        content:
-          "The elected executive committee leading the St. Thomas Mar Thoma Yuvajana Sakhyam at Pattor this year.",
-      },
-      { property: "og:title", content: "Executive Committee — Yuvajana Sakhyam, Pattor" },
-      {
-        property: "og:description",
-        content: "Meet the members serving on this year's youth fellowship committee.",
-      },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: "Executive Committee (Execom) — St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor",
+      description:
+        "Meet the parish clergy and elected Executive Committee office bearers leading St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattor.",
+      path: "/execom",
+      keywords:
+        "Yuvajana Sakhyam Pattor Execom, St. Thomas Mar Thoma Church Pattor Vicar, Youth Committee Pattor",
+      jsonLd: [
+        buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Executive Committee", path: "/execom" },
+        ]),
+        buildExecomJsonLd(),
+      ],
+    }),
   component: ExecomPage,
 });
 

@@ -1,0 +1,26 @@
+# St. Thomas Mar Thoma Youths Union, Pattor (Yuvajana Sakhyam)
+
+> Official website of the Christian youth fellowship (Yuvajana Sakhyam) at St. Thomas Mar Thoma Church, Pattor, Kerala, India (PIN 695024).
+
+## Quick Facts
+- Organization: St. Thomas Mar Thoma Youths Union (Mar Thoma Yuvajana Sakhyam), Pattor
+- Parish: St. Thomas Mar Thoma Church, Pattor, Kerala — PIN 695024
+- Motto / Tagline: A youth fellowship growing together in Christ
+- Sunday Holy Communion Service: Sundays at 8:30 AM (Main Sanctuary)
+- Weekly Yuvajana Sakhyam Meeting: Sundays at 11:00 AM (Bible study, discussion, and fellowship planning)
+- Prayer & Song Practice: Wednesdays at 7:00 PM (Parish Hall)
+- Contact Email: youthsunion@gmail.com
+- Phone / WhatsApp: +91 8921283787
+- Instagram: https://www.instagram.com/stmys_pattoor
+
+## Main Pages
+- [Home](/): Overview of the youth fellowship, weekly rhythm, upcoming events, and executive committee preview.
+- [Live Carol & Route Tracker](/tracker): Real-time GPS tracking map for the Christmas Carol van and house-to-house parish visitation progress.
+- [Events & Meetings](/events): Upcoming gatherings, annual youth camp, charity drives, and weekly worship/fellowship schedule.
+- [Gallery](/gallery): Photos from parish youth camps, charity initiatives, and fellowship gatherings.
+- [Executive Committee (Execom)](/execom): Current office bearers and clergy leading the Youths Union.
+- [Contact & Join Us](/contact): Church address, service timings, WhatsApp/Instagram links, and new member inquiry form.
+
+## Extended Reference
+- [Full Machine-Readable Summary](/llms-full.txt)
+- [XML Sitemap](/sitemap.xml)

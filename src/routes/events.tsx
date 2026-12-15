@@ -2,23 +2,25 @@ import { createFileRoute } from "@tanstack/react-router";
 import { Clock, MapPin } from "lucide-react";
 import { formatEventDate } from "@/data/site";
 import { useAdminData } from "@/hooks/useAdminData";
+import { buildBreadcrumbJsonLd, buildEventsJsonLd, buildSeoHead } from "@/lib/seo";
 
 export const Route = createFileRoute("/events")({
-  head: () => ({
-    meta: [
-      { title: "Events & Meetings — Yuvajana Sakhyam, Pattor" },
-      {
-        name: "description",
-        content:
-          "Upcoming events, Sunday service timings and the weekly fellowship meeting of the Yuvajana Sakhyam at Pattor.",
-      },
-      { property: "og:title", content: "Events & Meetings — Yuvajana Sakhyam, Pattor" },
-      {
-        property: "og:description",
-        content: "Sunday worship, weekly meetings and upcoming youth events at Pattor.",
-      },
-    ],
-  }),
+  head: () =>
+    buildSeoHead({
+      title: "Events & Weekly Meetings — St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor",
+      description:
+        "Upcoming events, Youth Sunday, Christmas Carol Rounds, Sunday 8:30 AM Holy Communion, and weekly Yuvajana Sakhyam fellowship meetings at St. Thomas Mar Thoma Church, Pattor.",
+      path: "/events",
+      keywords:
+        "Youth Sunday Pattor, Christmas Carol Rounds Pattor, Yuvajana Sakhyam Events Kerala",
+      jsonLd: [
+        buildBreadcrumbJsonLd([
+          { name: "Home", path: "/" },
+          { name: "Events & Meetings", path: "/events" },
+        ]),
+        buildEventsJsonLd(),
+      ],
+    }),
   component: EventsPage,
 });
 

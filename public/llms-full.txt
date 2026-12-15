@@ -1,0 +1,20 @@
+# St. Thomas Mar Thoma Youths Union, Pattor — Full AI Knowledge Summary
+
+## Identity
+- Official Name: St. Thomas Mar Thoma Youths Union, Pattor
+- Also Known As: St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor; STMYU Pattor; STMYS Pattoor
+- Denomination: Mar Thoma Syrian Church
+- Location: St. Thomas Mar Thoma Church, Pattor, Kerala, India — PIN 695024
+- Mission: A Christian youth fellowship growing together in Christ through Sunday worship, Bible study, choir/song practice, charity drives, blood donation camps, and annual Christmas carol rounds.
+
+## Weekly Schedule
+1. **Holy Communion Service** — Sundays, 8:30 AM at the Main Sanctuary, St. Thomas Mar Thoma Church, Pattor.
+2. **Yuvajana Sakhyam Meeting** — Sundays, 11:00 AM (right after Sunday service): Bible study, fellowship discussion, and event planning.
+3. **Prayer & Song Practice** — Wednesdays, 7:00 PM at the Parish Hall: Choir practice and intercessory prayer.
+
+## Key Programs & Live Features
+- **Live Carol & Visitation Route Tracker (`/tracker`)**: Public real-time OpenStreetMap powered by Supabase Realtime showing the live GPS location of the Christmas Carol van (`christmas-carol-van`) along with visited and upcoming parish homes.
+- **Events & Meetings (`/events`)**: Youth Sunday, Parish Bible Quiz, Onam Charity Drive, Christmas Carol Rounds, Annual Youth Camp, Blood Donation Camp, and Sakhyam Sports Day.
+- **Executive Committee (`/execom`)**: Led by the Parish Vicar (President), Assistant Vicar, Vice President, Secretary, Joint Secretary, Treasurer, and Kaisthana Samithy Representative.
+- **Gallery (`/gallery`)**: Curated photo archive of fellowship events and outreach programs.
+- **Contact & Join Us (`/contact`)**: Open invitation for youth in and around Pattor to join Sunday worship and meetings, plus direct contact via phone (+91 8921283787), email (youthsunion@gmail.com), WhatsApp, and Instagram (@stmys_pattoor).
