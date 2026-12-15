@@ -57,4 +57,4 @@ Disallow: /api/
 Disallow: /_serverFn/
 Disallow: /*.map$
 
-Sitemap: /sitemap.xml
+Sitemap: https://stmyspattoor.vercel.app/sitemap.xml

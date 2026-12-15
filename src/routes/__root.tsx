@@ -83,6 +83,10 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
   );
 }
 
+const googleVerification = (
+  (import.meta.env["VITE_GOOGLE_SITE_VERIFICATION"] as string | undefined) || ""
+).trim();
+
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
     meta: [
@@ -96,6 +100,9 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { name: "author", content: "St. Thomas Mar Thoma Youths Union, Pattor" },
       { name: "theme-color", content: "#6b1d24" },
+      ...(googleVerification
+        ? [{ name: "google-site-verification", content: googleVerification }]
+        : []),
       { property: "og:site_name", content: "St. Thomas Mar Thoma Youths Union, Pattor" },
       { property: "og:locale", content: "en_IN" },
       { property: "og:type", content: "website" },

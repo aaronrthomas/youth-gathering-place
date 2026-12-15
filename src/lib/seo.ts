@@ -12,6 +12,8 @@ const DEFAULT_KEYWORDS = [
   "STMYS Pattoor",
 ].join(", ");
 
+const DEFAULT_SITE_ORIGIN = "https://stmyspattoor.vercel.app";
+
 export function getConfiguredSiteOrigin(): string {
   const fromVite =
     typeof import.meta !== "undefined" && import.meta.env
@@ -25,10 +27,7 @@ export function getConfiguredSiteOrigin(): string {
   if (raw && /^https?:\/\//i.test(raw)) {
     return raw.replace(/\/+$/, "");
   }
-  if (typeof window !== "undefined" && window.location?.origin) {
-    return window.location.origin.replace(/\/+$/, "");
-  }
-  return "";
+  return DEFAULT_SITE_ORIGIN;
 }
 
 export function resolveSiteUrl(path: string, explicitOrigin?: string): string {

@@ -3,6 +3,7 @@
 > Official website of the Christian youth fellowship (Yuvajana Sakhyam) at St. Thomas Mar Thoma Church, Pattor, Kerala, India (PIN 695024).
 
 ## Quick Facts
+- Website: https://stmyspattoor.vercel.app
 - Organization: St. Thomas Mar Thoma Youths Union (Mar Thoma Yuvajana Sakhyam), Pattor
 - Parish: St. Thomas Mar Thoma Church, Pattor, Kerala — PIN 695024
 - Motto / Tagline: A youth fellowship growing together in Christ
@@ -14,13 +15,13 @@
 - Instagram: https://www.instagram.com/stmys_pattoor
 
 ## Main Pages
-- [Home](/): Overview of the youth fellowship, weekly rhythm, upcoming events, and executive committee preview.
-- [Live Carol & Route Tracker](/tracker): Real-time GPS tracking map for the Christmas Carol van and house-to-house parish visitation progress.
-- [Events & Meetings](/events): Upcoming gatherings, annual youth camp, charity drives, and weekly worship/fellowship schedule.
-- [Gallery](/gallery): Photos from parish youth camps, charity initiatives, and fellowship gatherings.
-- [Executive Committee (Execom)](/execom): Current office bearers and clergy leading the Youths Union.
-- [Contact & Join Us](/contact): Church address, service timings, WhatsApp/Instagram links, and new member inquiry form.
+- [Home](https://stmyspattoor.vercel.app/): Overview of the youth fellowship, weekly rhythm, upcoming events, and executive committee preview.
+- [Live Carol & Route Tracker](https://stmyspattoor.vercel.app/tracker): Real-time GPS tracking map for the Christmas Carol van and house-to-house parish visitation progress.
+- [Events & Meetings](https://stmyspattoor.vercel.app/events): Upcoming gatherings, annual youth camp, charity drives, and weekly worship/fellowship schedule.
+- [Gallery](https://stmyspattoor.vercel.app/gallery): Photos from parish youth camps, charity initiatives, and fellowship gatherings.
+- [Executive Committee (Execom)](https://stmyspattoor.vercel.app/execom): Current office bearers and clergy leading the Youths Union.
+- [Contact & Join Us](https://stmyspattoor.vercel.app/contact): Church address, service timings, WhatsApp/Instagram links, and new member inquiry form.
 
 ## Extended Reference
-- [Full Machine-Readable Summary](/llms-full.txt)
-- [XML Sitemap](/sitemap.xml)
+- [Full Machine-Readable Summary](https://stmyspattoor.vercel.app/llms-full.txt)
+- [XML Sitemap](https://stmyspattoor.vercel.app/sitemap.xml)
