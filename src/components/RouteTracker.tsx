@@ -6,6 +6,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from "react";
+import { createPortal } from "react-dom";
 import {
   MapPin,
   Plus,
@@ -545,6 +546,14 @@ function NotifyModal({
 
   const smsUrl = getSmsUrl(data.nextHousePhone, msg);
 
+  useEffect(() => {
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = prevOverflow;
+    };
+  }, []);
+
   function handleCopy() {
     navigator.clipboard.writeText(msg);
     setCopied(true);
@@ -608,26 +617,26 @@ function NotifyModal({
   const isFast2Sms100Error =
     apiResult?.error && (apiResult.error.includes("100 INR") || apiResult.error.includes("recharge"));
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in">
-      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-xl animate-in zoom-in-95 max-h-[92vh] overflow-y-auto">
-        <div className="mb-4 flex items-center justify-between">
-          <div className="flex items-center gap-2 text-primary font-medium text-sm">
-            <CheckCircle2 className="h-5 w-5 text-green-500" />
-            <span>House Visited: {data.visitedHouseName}</span>
+  const modalContent = (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center overflow-hidden bg-black/60 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in">
+      <div className="w-full max-w-md rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xl animate-in zoom-in-95">
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <div className="flex min-w-0 items-center gap-2 text-primary font-medium text-sm">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-green-500" />
+            <span className="truncate">House Visited: {data.visitedHouseName}</span>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
+            className="shrink-0 rounded-lg p-1 text-muted-foreground hover:bg-secondary hover:text-foreground"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        <div className="rounded-xl border border-border bg-secondary/50 p-4 mb-4">
+        <div className="mb-3 rounded-xl border border-border bg-secondary/50 p-3">
           <div className="flex items-center justify-between">
-            <p className="text-xs uppercase tracking-widest text-muted-foreground font-semibold">
+            <p className="text-[11px] uppercase tracking-widest text-muted-foreground font-semibold">
               Next Stop to Notify
             </p>
             <button
@@ -638,11 +647,11 @@ function NotifyModal({
               <Settings className="h-3 w-3" /> SMS API Config
             </button>
           </div>
-          <div className="mt-1 flex items-baseline justify-between">
-            <h3 className="font-serif text-lg text-foreground font-medium">
+          <div className="mt-1 flex items-baseline justify-between gap-2">
+            <h3 className="truncate font-serif text-base sm:text-lg text-foreground font-medium">
               {data.nextHouseName}
             </h3>
-            <div className="flex items-center gap-1.5">
+            <div className="flex shrink-0 items-center gap-1">
               <span className="text-xs font-mono text-primary font-semibold">
                 {data.nextHousePhone}
               </span>
@@ -659,38 +668,38 @@ function NotifyModal({
         </div>
 
         {/* Message preview / editable */}
-        <div className="mb-4">
-          <label className="mb-1.5 block text-xs font-medium text-muted-foreground">
+        <div className="mb-3">
+          <label className="mb-1 block text-xs font-medium text-muted-foreground">
             Notification Message:
           </label>
           <textarea
-            rows={3}
+            rows={2}
             value={msg}
             onChange={(e) => setMsg(e.target.value)}
-            className="w-full rounded-xl border border-border bg-background p-3 text-xs text-foreground outline-none ring-ring transition focus:ring-2 resize-none"
+            className="w-full rounded-xl border border-border bg-background p-2.5 text-xs text-foreground outline-none ring-ring transition focus:ring-2 resize-none"
           />
         </div>
 
         {/* API Result Alert */}
         {apiResult && (
           <div
-            className={`mb-4 rounded-xl p-3 text-xs border ${apiResult.success
-                ? "border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200"
-                : "border-destructive/20 bg-destructive/10 text-destructive"
+            className={`mb-3 rounded-xl p-2.5 text-xs border ${apiResult.success
+              ? "border-green-200 bg-green-50 text-green-800 dark:border-green-800 dark:bg-green-950/40 dark:text-green-200"
+              : "border-destructive/20 bg-destructive/10 text-destructive"
               }`}
           >
             <p className="font-semibold flex items-center gap-1.5">
               {apiResult.success ? (
-                <Check className="h-4 w-4 text-green-600" />
+                <Check className="h-4 w-4 shrink-0 text-green-600" />
               ) : (
-                <AlertCircle className="h-4 w-4 text-destructive" />
+                <AlertCircle className="h-4 w-4 shrink-0 text-destructive" />
               )}
               {apiResult.message}
             </p>
-            {apiResult.error && <p className="mt-1 leading-relaxed">{apiResult.error}</p>}
+            {apiResult.error && <p className="mt-1 leading-snug">{apiResult.error}</p>}
 
             {isFast2Sms100Error && (
-              <div className="mt-2.5 rounded-lg border border-amber-300 bg-amber-50 p-2.5 text-[11px] text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
+              <div className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-2 text-[11px] text-amber-900 dark:border-amber-700 dark:bg-amber-950/50 dark:text-amber-200">
                 <p className="font-medium">💡 Free Alternatives (No Recharge Required):</p>
                 <p className="mt-0.5">
                   • Click <strong>Send WhatsApp</strong> (100% free, works on PC & mobile).<br />
@@ -703,8 +712,8 @@ function NotifyModal({
 
         {/* Desktop QR Code Scan box */}
         {showQr && (
-          <div className="mb-4 flex flex-col items-center justify-center rounded-xl border border-primary/20 bg-primary/5 p-4 text-center animate-in fade-in">
-            <p className="mb-2 text-xs font-medium text-foreground">
+          <div className="mb-3 flex flex-col items-center justify-center rounded-xl border border-primary/20 bg-primary/5 p-3 text-center animate-in fade-in">
+            <p className="mb-1.5 text-xs font-medium text-foreground">
               Scan with your phone camera to send SMS:
             </p>
             <img
@@ -713,33 +722,33 @@ function NotifyModal({
               )}`}
               alt="Scan to send SMS"
               referrerPolicy="no-referrer"
-              className="h-36 w-36 rounded-xl border bg-white p-2 shadow-sm"
+              className="h-24 w-24 rounded-xl border bg-white p-1.5 shadow-sm"
             />
-            <p className="mt-2 text-[11px] text-muted-foreground">
+            <p className="mt-1.5 text-[11px] text-muted-foreground">
               Opens your phone's Messages app with {data.nextHouseName}'s number & text pre-filled!
             </p>
           </div>
         )}
 
         {/* Action Buttons */}
-        <div className="space-y-2.5">
+        <div className="space-y-2">
           {/* PRIMARY: WhatsApp (100% Free, Works on PC Web & Phone) */}
           <button
             type="button"
             onClick={handleWhatsApp}
-            className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-3 text-sm font-medium text-white transition hover:bg-green-700 shadow-sm"
+            className="flex w-full items-center justify-center gap-2 rounded-xl bg-green-600 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-green-700 shadow-sm"
           >
             <MessageCircle className="h-4 w-4" />
             <span>Send WhatsApp (100% Free & Works on PC)</span>
           </button>
 
           {/* SECONDARY ROW: Cloud API & Phone / QR SMS */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={handleSendApi}
               disabled={sendingApi}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2.5 text-xs font-medium text-primary transition hover:bg-primary/20 disabled:opacity-50"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-primary/30 bg-primary/10 px-3 py-2 text-xs font-medium text-primary transition hover:bg-primary/20 disabled:opacity-50"
             >
               {sendingApi ? (
                 <>
@@ -756,7 +765,7 @@ function NotifyModal({
 
             <a
               href={smsUrl}
-              className="flex items-center justify-center gap-1.5 rounded-xl border border-border px-3 py-2.5 text-xs font-medium text-foreground transition hover:bg-secondary text-center"
+              className="flex items-center justify-center gap-1.5 rounded-xl border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-secondary text-center"
             >
               <Smartphone className="h-3.5 w-3.5 text-primary" />
               <span>Phone SMS (Free)</span>
@@ -764,13 +773,13 @@ function NotifyModal({
           </div>
 
           {!isMobile && (
-            <div className="pt-0.5">
+            <div>
               <button
                 type="button"
                 onClick={() => setShowQr(!showQr)}
-                className={`w-full flex items-center justify-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-medium transition text-center ${showQr
-                    ? "border-primary bg-primary/10 text-primary"
-                    : "border-border text-foreground hover:bg-secondary"
+                className={`w-full flex items-center justify-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-medium transition text-center ${showQr
+                  ? "border-primary bg-primary/10 text-primary"
+                  : "border-border text-foreground hover:bg-secondary"
                   }`}
               >
                 <QrCode className="h-3.5 w-3.5 text-primary" />
@@ -779,11 +788,11 @@ function NotifyModal({
             </div>
           )}
 
-          <div className="grid grid-cols-2 gap-2 pt-1">
+          <div className="grid grid-cols-2 gap-2">
             <button
               type="button"
               onClick={handleCopy}
-              className="flex items-center justify-center gap-2 rounded-xl border border-border px-4 py-2.5 text-xs font-medium text-foreground transition hover:bg-secondary"
+              className="flex items-center justify-center gap-2 rounded-xl border border-border px-3 py-2 text-xs font-medium text-foreground transition hover:bg-secondary"
             >
               {copied ? <Check className="h-3.5 w-3.5 text-green-500" /> : <Copy className="h-3.5 w-3.5" />}
               <span>{copied ? "Copied Message!" : "Copy Message"}</span>
@@ -791,7 +800,7 @@ function NotifyModal({
             <button
               type="button"
               onClick={onClose}
-              className="flex items-center justify-center rounded-xl border border-border px-4 py-2.5 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground"
+              className="flex items-center justify-center rounded-xl border border-border px-3 py-2 text-xs text-muted-foreground transition hover:bg-secondary hover:text-foreground"
             >
               Done
             </button>
@@ -800,6 +809,9 @@ function NotifyModal({
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") return modalContent;
+  return createPortal(modalContent, document.body);
 }
 
 // ─── SMS API Settings Modal ───────────────────────────────────────────────────
@@ -834,8 +846,8 @@ function SmsSettingsModal({
     });
   }
 
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in">
+  const settingsContent = (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 p-3 sm:p-4 backdrop-blur-sm animate-in fade-in">
       <div className="w-full max-w-lg rounded-2xl border border-border bg-card p-4 sm:p-6 shadow-xl animate-in zoom-in-95 max-h-[90vh] overflow-y-auto">
         <div className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2 text-primary font-medium">
@@ -859,8 +871,8 @@ function SmsSettingsModal({
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
               <label
                 className={`flex cursor-pointer flex-col rounded-xl border p-2.5 text-xs transition ${provider === "fast2sms"
-                    ? "border-primary bg-primary/5 text-foreground"
-                    : "border-border text-muted-foreground hover:border-border/80"
+                  ? "border-primary bg-primary/5 text-foreground"
+                  : "border-border text-muted-foreground hover:border-border/80"
                   }`}
               >
                 <div className="flex items-center justify-between">
@@ -880,8 +892,8 @@ function SmsSettingsModal({
 
               <label
                 className={`flex cursor-pointer flex-col rounded-xl border p-2.5 text-xs transition ${provider === "twilio"
-                    ? "border-primary bg-primary/5 text-foreground"
-                    : "border-border text-muted-foreground hover:border-border/80"
+                  ? "border-primary bg-primary/5 text-foreground"
+                  : "border-border text-muted-foreground hover:border-border/80"
                   }`}
               >
                 <div className="flex items-center justify-between">
@@ -901,8 +913,8 @@ function SmsSettingsModal({
 
               <label
                 className={`flex cursor-pointer flex-col rounded-xl border p-2.5 text-xs transition ${provider === "textbelt"
-                    ? "border-primary bg-primary/5 text-foreground"
-                    : "border-border text-muted-foreground hover:border-border/80"
+                  ? "border-primary bg-primary/5 text-foreground"
+                  : "border-border text-muted-foreground hover:border-border/80"
                   }`}
               >
                 <div className="flex items-center justify-between">
@@ -1045,6 +1057,9 @@ function SmsSettingsModal({
       </div>
     </div>
   );
+
+  if (typeof document === "undefined") return settingsContent;
+  return createPortal(settingsContent, document.body);
 }
 
 // ─── Route List ───────────────────────────────────────────────────────────────
@@ -1430,10 +1445,10 @@ function RouteDetail({
             <div
               key={stop.id}
               className={`group rounded-2xl border p-3.5 sm:p-4 transition ${stop.visited
-                  ? "border-green-200 bg-green-50/60 dark:border-green-800 dark:bg-green-950/20"
-                  : isNext
-                    ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
-                    : "border-border bg-card"
+                ? "border-green-200 bg-green-50/60 dark:border-green-800 dark:bg-green-950/20"
+                : isNext
+                  ? "border-primary/40 bg-primary/5 ring-1 ring-primary/20"
+                  : "border-border bg-card"
                 }`}
             >
               {/* Top Row: Number, Family Name, Status Badge, Management Icons */}
@@ -1442,10 +1457,10 @@ function RouteDetail({
                   {/* Stop number badge */}
                   <div
                     className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-bold mt-0.5 ${stop.visited
-                        ? "bg-green-500 text-white"
-                        : isNext
-                          ? "bg-primary text-primary-foreground"
-                          : "bg-secondary text-muted-foreground"
+                      ? "bg-green-500 text-white"
+                      : isNext
+                        ? "bg-primary text-primary-foreground"
+                        : "bg-secondary text-muted-foreground"
                       }`}
                   >
                     {stop.visited ? <Check className="h-3.5 w-3.5" /> : i + 1}

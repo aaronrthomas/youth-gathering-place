@@ -156,25 +156,25 @@
    PAGE TRANSITION
    ========================================================= */
 .page-transition-wrapper {
-  will-change: opacity, transform;
   transition:
     opacity 0.25s ease,
     transform 0.25s ease;
 }
 
 .page-transition-wrapper[data-transition="exit"] {
+  will-change: opacity, transform;
   opacity: 0;
   transform: translateY(10px);
   pointer-events: none;
 }
 
 .page-transition-wrapper[data-transition="enter"] {
+  will-change: opacity, transform;
   animation: page-enter 0.4s cubic-bezier(0.22, 1, 0.36, 1) forwards;
 }
 
 .page-transition-wrapper[data-transition="idle"] {
   opacity: 1;
-  transform: translateY(0);
 }
 
 @keyframes page-enter {
