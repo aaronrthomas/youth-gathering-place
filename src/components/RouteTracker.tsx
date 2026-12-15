@@ -5,7 +5,7 @@
  * Supports team messaging alerts via WhatsApp, SMS, and clipboard integration.
  */
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   MapPin,
   Plus,
@@ -43,6 +43,11 @@ import {
   type SmsProviderStatus,
 } from "@/lib/sms";
 import { LiveVanMap } from "@/components/LiveVanMap";
+import {
+  decryptRouteContactsServerFn,
+  encryptRouteContactsServerFn,
+  type RouteContactsMap,
+} from "@/lib/route-contacts";
 import { parseMapPoint, type MapPoint } from "@/lib/van-tracking";
 import { RouteInputSchema, StopInputSchema } from "@/lib/validation";
 
@@ -92,8 +97,6 @@ const DOC_ROUTES = "routeTracker";
 const DOC_CONTACTS = "routeContacts";
 const DOC_SETTINGS = "smsSettings";
 
-type RouteContactsMap = Record<string, Record<string, string>>;
-
 const defaultSmsSettings: SmsSettings = {
   provider: "fast2sms",
   fast2smsApiKey: "",
@@ -103,18 +106,32 @@ const defaultSmsSettings: SmsSettings = {
   textbeltApiKey: "textbelt",
 };
 
-async function saveRoutes(routes: RouteDoc[]) {
+function buildContactsMap(routes: RouteDoc[]): RouteContactsMap {
   const contactsMap: RouteContactsMap = {};
-  const publicRoutes = routes.map((route) => {
+  for (const route of routes) {
     const contacts: Record<string, string> = {};
+    for (const stop of route.stops) {
+      if (stop.phone) contacts[stop.id] = stop.phone;
+    }
     contactsMap[route.id] = contacts;
-    return {
-      ...route,
-      stops: route.stops.map((stop) => {
-        if (stop.phone) contacts[stop.id] = stop.phone;
-        return { ...stop, phone: "" };
-      }),
-    };
+  }
+  return contactsMap;
+}
+
+async function saveRoutes(routes: RouteDoc[]) {
+  const contactsMap = buildContactsMap(routes);
+  const publicRoutes = routes.map((route) => ({
+    ...route,
+    stops: route.stops.map((stop) => ({ ...stop, phone: "" })),
+  }));
+
+  const { sealed } = await encryptRouteContactsServerFn({
+    data: { contacts: contactsMap },
+  });
+
+  await setDoc(doc(db, FS, DOC_ROUTES), {
+    routes: publicRoutes,
+    encryptedContacts: sealed,
   });
 
   try {
@@ -122,7 +139,6 @@ async function saveRoutes(routes: RouteDoc[]) {
   } catch {
     // Ignore if privateData rules restrict client writes without Firebase Auth admin claims
   }
-  await setDoc(doc(db, FS, DOC_ROUTES), { routes: publicRoutes });
 }
 
 async function saveSmsSettings(settings: SmsSettings) {
@@ -206,6 +222,7 @@ export function RouteTracker() {
   const [toast, setToast] = useState("");
   const [notifyModal, setNotifyModal] = useState<NotifyModalData | null>(null);
   const [showSettingsModal, setShowSettingsModal] = useState(false);
+  const contactsSeqRef = useRef(0);
 
   // Merge public route stops with private contact phone numbers
   const routes: RouteDoc[] = rawRoutes.map((r) => ({
@@ -218,16 +235,37 @@ export function RouteTracker() {
 
   // ── Firestore subscriptions & server SMS provider status ──
   useEffect(() => {
+    let active = true;
+
     const unsubRoutes = onSnapshot(doc(db, FS, DOC_ROUTES), (snap) => {
-      setRawRoutes(snap.exists() ? (snap.data()["routes"] as RouteDoc[]) : []);
+      const data = snap.exists() ? snap.data() : undefined;
+      setRawRoutes(data && Array.isArray(data["routes"]) ? (data["routes"] as RouteDoc[]) : []);
       setLoading(false);
+
+      const sealed = data?.["encryptedContacts"];
+      if (typeof sealed === "string" && sealed.length > 0) {
+        const seq = ++contactsSeqRef.current;
+        void decryptRouteContactsServerFn({ data: { sealed } })
+          .then(({ contacts }) => {
+            if (active && seq === contactsSeqRef.current) {
+              setContactsMap(contacts);
+            }
+          })
+          .catch(() => {
+            // Keep current in-memory contacts if server decryption fails transiently
+          });
+      }
     });
 
     const unsubContacts = onSnapshot(
       doc(db, FS_PRIVATE, DOC_CONTACTS),
       (snap) => {
         if (snap.exists()) {
-          setContactsMap((snap.data()["contacts"] as RouteContactsMap) ?? {});
+          const privateContacts = (snap.data()["contacts"] as RouteContactsMap) ?? {};
+          if (Object.keys(privateContacts).length > 0) {
+            contactsSeqRef.current += 1;
+            setContactsMap(privateContacts);
+          }
         }
       },
       () => {
@@ -253,6 +291,7 @@ export function RouteTracker() {
       .catch(() => { });
 
     return () => {
+      active = false;
       unsubRoutes();
       unsubContacts();
       unsubSettings();
@@ -265,7 +304,14 @@ export function RouteTracker() {
   }
 
   const persist = useCallback(async (updated: RouteDoc[]) => {
-    await saveRoutes(updated);
+    contactsSeqRef.current += 1;
+    setContactsMap(buildContactsMap(updated));
+    setRawRoutes(updated);
+    try {
+      await saveRoutes(updated);
+    } catch {
+      showToast("Could not save changes — please check connection and retry.");
+    }
   }, []);
 
   // ── Active route ──

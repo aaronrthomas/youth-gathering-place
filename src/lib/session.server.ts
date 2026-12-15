@@ -6,6 +6,8 @@
  */
 
 import {
+  createCipheriv,
+  createDecipheriv,
   createHash,
   createHmac,
   randomBytes,
@@ -386,4 +388,38 @@ export function incrementBucket(namespace: string, windowMs: number): void {
 export function resetBucket(namespace: string): void {
   const key = `${namespace}:${hashIdentifier(getClientIpRaw())}`;
   buckets.delete(key);
+}
+
+// ─── AES-256-GCM Encryption for Admin-Only Firestore Payloads ─────────────────
+
+function deriveContactsKey(): Buffer {
+  return createHash("sha256")
+    .update(`route-contacts:${getSessionSecret()}`)
+    .digest();
+}
+
+export function sealAdminData(plaintext: string): string {
+  const key = deriveContactsKey();
+  const iv = randomBytes(12);
+  const cipher = createCipheriv("aes-256-gcm", key, iv);
+  const encrypted = Buffer.concat([cipher.update(plaintext, "utf8"), cipher.final()]);
+  const tag = cipher.getAuthTag();
+  return `v1:${iv.toString("base64url")}:${tag.toString("base64url")}:${encrypted.toString("base64url")}`;
+}
+
+export function unsealAdminData(sealed: string): string | null {
+  const parts = sealed.split(":");
+  if (parts.length !== 4 || parts[0] !== "v1") return null;
+  try {
+    const iv = Buffer.from(parts[1] ?? "", "base64url");
+    const tag = Buffer.from(parts[2] ?? "", "base64url");
+    const ciphertext = Buffer.from(parts[3] ?? "", "base64url");
+    if (iv.length !== 12 || tag.length !== 16) return null;
+    const decipher = createDecipheriv("aes-256-gcm", deriveContactsKey(), iv);
+    decipher.setAuthTag(tag);
+    const decrypted = Buffer.concat([decipher.update(ciphertext), decipher.final()]);
+    return decrypted.toString("utf8");
+  } catch {
+    return null;
+  }
 }
