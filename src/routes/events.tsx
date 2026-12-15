@@ -9,7 +9,7 @@ export const Route = createFileRoute("/events")({
     buildSeoHead({
       title: "Events & Weekly Meetings — St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor",
       description:
-        "Upcoming events, Youth Sunday, Christmas Carol Rounds, Sunday 8:30 AM Holy Communion, and weekly Yuvajana Sakhyam fellowship meetings at St. Thomas Mar Thoma Church, Pattor.",
+        "Upcoming events, Youth Sunday, Christmas Carol Rounds, Sunday 8:30 AM worship, and weekly Yuvajana Sakhyam meetings at St. Thomas Church, Pattor.",
       path: "/events",
       keywords:
         "Youth Sunday Pattor, Christmas Carol Rounds Pattor, Yuvajana Sakhyam Events Kerala",

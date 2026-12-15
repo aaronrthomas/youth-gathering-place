@@ -14,7 +14,7 @@ export const Route = createFileRoute("/")({
     buildSeoHead({
       title: "St. Thomas Mar Thoma Youths Union, Pattor | Yuvajana Sakhyam",
       description:
-        "Official website of St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattor, Kerala — Sunday 8:30 AM Holy Communion, 11:00 AM youth meetings, events, executive committee, and live carol van tracker.",
+        "St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattor — Sunday 8:30 AM worship, 11:00 AM youth meetings, events, execom, and live carol map.",
       path: "/",
       keywords:
         "St. Thomas Mar Thoma Church Pattor youth, Sunday service Pattor, Yuvajana Sakhyam Pattor, Kerala Mar Thoma Youth",

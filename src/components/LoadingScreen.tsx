@@ -42,7 +42,7 @@ export function LoadingScreen() {
       {/* Wordmark */}
       <div className="loading-wordmark">
         <p className="loading-place">St. Thomas Mar Thoma · Pattor</p>
-        <h1 className="loading-title">Youth's Union</h1>
+        <p className="loading-title">Youth's Union</p>
         <div className="loading-bar">
           <div className="loading-bar-fill" />
         </div>

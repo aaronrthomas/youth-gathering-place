@@ -96,7 +96,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       {
         name: "description",
         content:
-          "Official website of St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattor, Kerala — Sunday worship, weekly fellowship meetings, events, gallery, and live Christmas carol van tracker.",
+          "Christian youth fellowship (Yuvajana Sakhyam) of St. Thomas Mar Thoma Church, Pattor — Sunday worship, weekly meetings, events, and carol tracker.",
       },
       { name: "author", content: "St. Thomas Mar Thoma Youths Union, Pattor" },
       { name: "theme-color", content: "#6b1d24" },

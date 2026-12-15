@@ -25,7 +25,7 @@ export const Route = createFileRoute("/tracker")({
   head: () =>
     buildSeoHead({
       title: `Live Carol Van & Route Tracker — ${site.name}, ${site.place}`,
-      description: `Track the St. Thomas Mar Thoma Church, ${site.place} Christmas Carol van live on an interactive map, view visited homes, and see which stop is next in real time.`,
+      description: `Track the St. Thomas Mar Thoma Church, ${site.place} Christmas Carol van live on an interactive map and see visited and upcoming homes in real time.`,
       path: "/tracker",
       keywords:
         "Live Carol Van Tracker Pattor, Christmas Carol Van GPS Pattor, St. Thomas Mar Thoma Carol Route",

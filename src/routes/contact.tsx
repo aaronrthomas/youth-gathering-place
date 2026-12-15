@@ -10,7 +10,7 @@ export const Route = createFileRoute("/contact")({
     buildSeoHead({
       title: "Contact & Join Us — St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor",
       description:
-        "Visit or contact St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattor, Kerala (PIN 695024) — Sunday worship timings, phone, WhatsApp, Instagram, and new member inquiry.",
+        "Contact St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattor, Kerala (695024) — Sunday timings, phone, WhatsApp, and inquiry form.",
       path: "/contact",
       keywords:
         "St. Thomas Mar Thoma Church Pattor Address, Join Yuvajana Sakhyam Pattor, Pattor Youth Fellowship Contact",
