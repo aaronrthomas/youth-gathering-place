@@ -100,6 +100,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { name: "author", content: "St. Thomas Mar Thoma Youths Union, Pattor" },
       { name: "theme-color", content: "#6b1d24" },
+      { name: "msvalidate.01", content: "26BDC8B3AD154911F432711DDF2259CF" },
       ...(googleVerification
         ? [{ name: "google-site-verification", content: googleVerification }]
         : []),
