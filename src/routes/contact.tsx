@@ -10,10 +10,10 @@ export const Route = createFileRoute("/contact")({
     buildSeoHead({
       title: "Contact & Join Us — St. Thomas Mar Thoma Yuvajana Sakhyam, Pattor",
       description:
-        "Contact St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattor, Kerala (695024) — Sunday timings, phone, WhatsApp, and inquiry form.",
+        "Contact St. Thomas Mar Thoma Youths Union (Yuvajana Sakhyam), Pattoor, Thiruvananthapuram (695035) — Sunday timings, phone, WhatsApp, and inquiry form.",
       path: "/contact",
       keywords:
-        "St. Thomas Mar Thoma Church Pattor Address, Join Yuvajana Sakhyam Pattor, Pattor Youth Fellowship Contact",
+        "St. Thomas Mar Thoma Church Pattoor Address, Join Yuvajana Sakhyam Pattoor, Thiruvananthapuram Youth Fellowship Contact",
       jsonLd: [
         buildBreadcrumbJsonLd([
           { name: "Home", path: "/" },
@@ -26,15 +26,15 @@ export const Route = createFileRoute("/contact")({
           url: resolveSiteUrl("/contact"),
           mainEntity: {
             "@type": "Church",
-            name: `St. Thomas Mar Thoma Church, ${site.place}`,
+            name: `St. Thomas Mar Thoma Church, Pattoor`,
             telephone: site.phone,
             email: site.email,
             address: {
               "@type": "PostalAddress",
-              streetAddress: "St. Thomas Mar Thoma Church, Pattor",
-              addressLocality: "Pattor",
+              streetAddress: "St. Thomas Mar Thoma Church, Pattoor, Vanchiyoor P.O.",
+              addressLocality: "Thiruvananthapuram",
               addressRegion: "Kerala",
-              postalCode: "695024",
+              postalCode: "695035",
               addressCountry: "IN",
             },
           },

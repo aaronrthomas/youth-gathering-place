@@ -4,7 +4,7 @@ export const site = {
   name: "St. Thomas Mar Thoma Youths Union",
   place: "Pattor",
   tagline: "A youth fellowship growing together in Christ",
-  address: "St. Thomas Mar Thoma Church, Pattor, Kerala — PIN 695024", // PLACEHOLDER
+  address: "St. Thomas Mar Thoma Church, Pattoor, Vanchiyoor P.O., Thiruvananthapuram, Kerala — PIN 695035",
   phone: "+91 8921283787", // PLACEHOLDER
   email: "youthsunion@gmail.com", // PLACEHOLDER
   instagram: "https://www.instagram.com/stmys_pattoor?obrf=MXczaGduN2tsMHI5aA==",
